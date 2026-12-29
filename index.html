@@ -294,19 +294,11 @@ function draw(){
   const fullVisible = (MAX_SIZE*scale <= w - 40);
   let dimStep = 16384;
   if (!fullVisible) {
-    // pick a single nice step that fits well on screen (halves as you zoom in)
-    dimStep = niceSteps[0];
+    // pick step based on how much of the canvas is visible (halves as you zoom in)
+    const visWorldW = w / scale;
+    dimStep = 1;
     for (const s of niceSteps) {
-      const px = s * scale;
-      if (px >= 120 && px <= 320) { dimStep = s; break; }
-      dimStep = s;
-    }
-    // if none landed in range, pick closest to ~200px
-    const inRange = niceSteps.some(s => s*scale >= 120 && s*scale <= 320);
-    if (!inRange) {
-      let best = niceSteps[0], bd = Infinity;
-      for (const s of niceSteps) { const d = Math.abs(s*scale - 200); if (d < bd) { bd = d; best = s; } }
-      dimStep = best;
+      if (s <= visWorldW * 0.8) dimStep = s;
     }
   }
 
