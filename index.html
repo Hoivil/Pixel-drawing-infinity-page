@@ -24,9 +24,10 @@
     button.active { outline:2px solid #6aa9ff; background:#44506a; }
     .toolbtn { display:inline-flex; align-items:center; gap:6px; }
     .toolbtn svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:0 0 auto; }
-    .palette { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:6px; margin:8px 0 10px; }
-    .swatch { width:100%; aspect-ratio:1; border-radius:4px; border:1px solid #666; cursor:pointer; padding:0; min-width:0; }
-    .swatch.selected { outline:2px solid #fff; outline-offset:1px; }
+    .palette { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:0; margin:8px 0 10px; border:1px solid #555; border-radius:6px; overflow:hidden; }
+    .swatch { width:100%; aspect-ratio:1; border-radius:0; border:0; box-shadow:inset 0 0 0 1px rgba(0,0,0,0.25); cursor:pointer; padding:0; min-width:0; }
+    .swatch:hover { box-shadow:inset 0 0 0 1px rgba(255,255,255,0.45); }
+    .swatch.selected { outline:2px solid #fff; outline-offset:-2px; box-shadow:inset 0 0 0 1px rgba(0,0,0,0.35); }
     .wheel-wrap { margin-top:10px; }
     #wheel { display:block; width:200px; height:200px; border-radius:50%; cursor:crosshair; margin: 6px auto; touch-action:none; }
     #valSlider { width:100%; margin-top:6px; }
@@ -44,7 +45,7 @@
     @media (pointer: coarse) {
       button, select { padding:10px 12px; font-size:14px; }
       .layer button { padding:8px 10px; font-size:12px; }
-      .swatch { min-width:28px; }
+      .swatch { min-width:0; }
     }
     .hint { font-size:12px; color:#aab2bf; margin-top:10px; line-height:1.5; }
     .block { background:#1d2027; border:1px solid #4a5160; border-radius:8px; padding:10px; margin:0 -2px 12px -2px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.03); }
@@ -752,26 +753,33 @@ function drawNow(){
   // hover
   if(hoverCell){
     const hx=offsetX+hoverCell.x*scale, hy=offsetY+hoverCell.y*scale, hs=hoverCell.size*scale;
-    // color preview + dual rim (primary inside, secondary outside)
+    // color preview + dual rim (fits inside cell)
     ctx.save();
     ctx.fillStyle = currentColor;
-    ctx.globalAlpha = 0.22;
+    ctx.globalAlpha = 0.20;
     ctx.fillRect(hx, hy, hs, hs);
     ctx.globalAlpha = 1;
-    // inner rim = primary
-    ctx.strokeStyle = currentColor;
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(hx-1, hy-1, hs+2, hs+2);
-    // outer rim = secondary
-    ctx.strokeStyle = secondaryColor;
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(hx-4, hy-4, hs+8, hs+8);
+    const inset = Math.max(1, Math.min(2, hs*0.08));
+    const gap = Math.max(2, Math.min(4, hs*0.16));
+    // outer rim = secondary (only when RMB tool is pen)
+    if(rmbTool === 'pen'){
+      ctx.strokeStyle = secondaryColor;
+      ctx.lineWidth = Math.max(1, Math.min(2.5, hs*0.1));
+      ctx.strokeRect(hx + inset, hy + inset, hs - inset*2, hs - inset*2);
+      // inner rim = primary
+      ctx.strokeStyle = currentColor;
+      ctx.lineWidth = Math.max(1, Math.min(2.5, hs*0.1));
+      ctx.strokeRect(hx + inset + gap, hy + inset + gap, hs - (inset+gap)*2, hs - (inset+gap)*2);
+    } else {
+      // single rim when secondary is eraser
+      ctx.strokeStyle = currentColor;
+      ctx.lineWidth = Math.max(1, Math.min(2.5, hs*0.1));
+      ctx.strokeRect(hx + inset, hy + inset, hs - inset*2, hs - inset*2);
+    }
     // contrast outline
     ctx.strokeStyle = 'rgba(0,0,0,0.55)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(hx-6, hy-6, hs+12, hs+12);
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-    ctx.strokeRect(hx+1, hy+1, hs-2, hs-2);
+    ctx.strokeRect(hx + 0.5, hy + 0.5, hs - 1, hs - 1);
     ctx.restore();
 
     const label=String(hoverCell.size);
@@ -1183,7 +1191,7 @@ function buildPalette(){
     b.className='swatch'; b.type='button'; b.dataset.color=c; b.style.background=c;
     b.title=c+' (LMB: primary, RMB: secondary, Shift+click: remove)';
     b.addEventListener('click',(e)=>{ if(e.shiftKey){ palette.splice(i,1); buildPalette(); return; } setColor(c); });
-    b.addEventListener('contextmenu',(e)=>{ e.preventDefault(); secondaryColor=c; if(color2Input) color2Input.value=c; });
+    b.addEventListener('contextmenu',(e)=>{ e.preventDefault(); secondaryColor=c; if(color2Input) color2Input.value=c; rmbTool='pen'; updateRmbToolUi(); updateColorDots(); });
     paletteEl.appendChild(b);
   });
   updatePaletteSelection();
@@ -1390,7 +1398,7 @@ function pickAtEvent(e, secondary){
   const py = Math.floor((e.clientY-rect.top)*dpr);
   const data = ctx.getImageData(px,py,1,1).data;
   const hex = rgbToHex(data[0],data[1],data[2]);
-  if(secondary){ secondaryColor=hex; color2Input.value=hex; updateColorDots(); }
+  if(secondary){ secondaryColor=hex; color2Input.value=hex; rmbTool='pen'; updateRmbToolUi(); updateColorDots(); }
   else { setColor(hex); }
   draw();
 }
@@ -1450,7 +1458,7 @@ view.addEventListener('pointerdown', e=>{
     const py = Math.floor((e.clientY-rect.top)*dpr);
     const data = ctx.getImageData(px,py,1,1).data;
     const hex = rgbToHex(data[0],data[1],data[2]);
-    if(e.button===2){ secondaryColor=hex; color2Input.value=hex; updateColorDots(); }
+    if(e.button===2){ secondaryColor=hex; color2Input.value=hex; rmbTool='pen'; updateRmbToolUi(); updateColorDots(); }
     else { setColor(hex); }
     draw(); return;
   }
@@ -1467,7 +1475,7 @@ view.addEventListener('pointerdown', e=>{
       const py = Math.floor((e.clientY-rect.top)*dpr);
       const data = ctx.getImageData(px,py,1,1).data;
       const hex = rgbToHex(data[0],data[1],data[2]);
-      secondaryColor=hex; color2Input.value=hex; updateColorDots();
+      secondaryColor=hex; color2Input.value=hex; rmbTool='pen'; updateRmbToolUi(); updateColorDots();
       draw(); return;
     }
     drawing=true; strokeIsRmb=true; strokeOps=[]; strokeSeen=new Set();
@@ -1886,7 +1894,7 @@ mirrorEraserInput.addEventListener('change', ()=>{ mirrorEraser = mirrorEraserIn
 
 
 colorInput.addEventListener('input', e=>setColor(e.target.value));
-color2Input.addEventListener('input', e=>{ secondaryColor = e.target.value; });
+color2Input.addEventListener('input', e=>{ secondaryColor = e.target.value; rmbTool='pen'; updateRmbToolUi(); updateColorDots(); });
 undoBtn.addEventListener('click', undo);
 redoBtn.addEventListener('click', redo);
 clearAllBtn.addEventListener('click', ()=>{
@@ -1988,8 +1996,25 @@ bindResetBtn.addEventListener('click', ()=>{
 });
 langSelect.addEventListener('change', ()=>{ lang = langSelect.value; localStorage.setItem('pixelgrid_lang', lang); applyLang(); });
 
-buildPalette(); renderLayers(); syncWheelFromColor(currentColor); window.addEventListener('resize', resize);
-requestAnimationFrame(()=>{ resize(); center(); clampView(); updateColorDots(); applyLang(); draw(); });
+buildPalette(); renderLayers(); syncWheelFromColor(currentColor);
+let didInitialCenter = false;
+function ensureInitialLayout(){
+  const r=view.getBoundingClientRect();
+  if(r.width<=0 || r.height<=0) return;
+  const first = !didInitialCenter;
+  resize();
+  if(first){ center(); didInitialCenter = true; }
+  clampView();
+  draw();
+}
+window.addEventListener('resize', ()=>{ resize(); });
+if('ResizeObserver' in window){
+  const ro = new ResizeObserver(()=>{ ensureInitialLayout(); });
+  ro.observe(view);
+  // also observe parent container for layout settling
+  if(view.parentElement) ro.observe(view.parentElement);
+}
+requestAnimationFrame(()=>{ ensureInitialLayout(); updateColorDots(); applyLang(); requestAnimationFrame(()=>{ ensureInitialLayout(); }); });
 </script>
 </body>
 </html>
