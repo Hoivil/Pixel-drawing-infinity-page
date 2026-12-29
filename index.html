@@ -25,6 +25,10 @@
     .palette { display:grid; grid-template-columns:repeat(8,24px); gap:6px; margin:8px 0 10px; }
     .swatch { width:24px; height:24px; border-radius:4px; border:1px solid #666; cursor:pointer; padding:0; }
     .swatch.selected { outline:2px solid #fff; outline-offset:1px; }
+    .wheel-wrap { margin-top:10px; }
+    #wheel { display:block; width:200px; height:200px; border-radius:50%; cursor:crosshair; margin: 6px auto; touch-action:none; }
+    #valSlider { width:100%; margin-top:6px; }
+    .color-readout { font-size:12px; color:#cfd5df; display:flex; justify-content:space-between; align-items:center; margin-top:4px; }
     #view { display:block; width:100%; height:100%; background:#bfbfbf; cursor:crosshair; }
     .status { position:absolute; left:10px; bottom:46px; background:rgba(0,0,0,0.55); color:#fff; padding:10px 12px; border-radius:8px; font-size:12px; pointer-events:none; white-space:pre-line; min-width: 140px; line-height: 1.6; }
     .hint { font-size:12px; color:#aab2bf; margin-top:10px; line-height:1.5; }
@@ -64,6 +68,7 @@
       </div>
       <div class="row">
         <button id="undoBtn" type="button">Undo</button>
+        <button id="clearAllBtn" type="button">Clear all</button>
       </div>
       <div class="row">
         <label for="format">Save as</label>
@@ -90,12 +95,19 @@
         <label for="importPaletteInput" style="background:#3a3f4a;color:#eee;border:1px solid #555b66;border-radius:6px;padding:8px 10px;cursor:pointer;font-size:13px;">Import palette</label>
         <input id="importPaletteInput" type="file" accept=".json,application/json" style="display:none" />
       </div>
+      <div class="wheel-wrap">
+        <label>Color wheel</label>
+        <canvas id="wheel" width="200" height="200"></canvas>
+        <input id="valSlider" type="range" min="0" max="100" value="100" />
+        <div class="color-readout"><span id="hexReadout">#ff4d6d</span><span id="rgbReadout"></span></div>
+      </div>
       <div class="hint">
         Pen/Eraser: drag to draw<br>
+        Right drag: erase<br>
         Fill: click to flood-fill<br>
         Line/Rect/Circle: drag<br>
-        Select: drag rectangle, then Delete to clear or drag inside to move<br>
-        Mirror: draws mirrored across vertical axis at x=0
+        Select: drag rectangle, then Delete to clear<br>
+        Mirror: mirrors across vertical axis at x=0
       </div>
     </div>
     <div class="main">
@@ -123,6 +135,7 @@ const ctx = view.getContext('2d');
 const status = document.getElementById('status');
 const colorInput = document.getElementById('color');
 const undoBtn = document.getElementById('undoBtn');
+const clearAllBtn = document.getElementById('clearAllBtn');
 const saveBtn = document.getElementById('saveBtn');
 const formatSel = document.getElementById('format');
 const saveProjectBtn = document.getElementById('saveProjectBtn');
@@ -339,7 +352,96 @@ function draw(){
 }
 
 function renderLayers(){ layersEl.innerHTML=''; for(let i=layers.length-1;i>=0;i--){ const l=layers[i]; const div=document.createElement('div'); div.className='layer'+(l.id===activeLayerId?' active':''); div.style.opacity = l.visible ? '1' : '0.45'; const vis=document.createElement('button'); vis.textContent=l.visible?'On':'Off'; vis.title='Toggle visibility'; vis.addEventListener('click',(e)=>{e.stopPropagation(); l.visible=!l.visible; renderLayers(); draw();}); const name=document.createElement('div'); name.className='name'; name.textContent=l.name; name.style.textDecoration = l.visible ? 'none' : 'line-through'; div.appendChild(vis); div.appendChild(name); div.addEventListener('click',()=>{activeLayerId=l.id; renderLayers(); draw();}); layersEl.appendChild(div);} }
-function setColor(c){ currentColor=c; colorInput.value=c; if(tool==='eraser') setTool('pen'); updatePaletteSelection(); }
+const wheel = document.getElementById('wheel');
+const wctx = wheel.getContext('2d');
+const valSlider = document.getElementById('valSlider');
+const hexReadout = document.getElementById('hexReadout');
+const rgbReadout = document.getElementById('rgbReadout');
+let wheelHue = 0, wheelSat = 1, wheelVal = 1;
+let wheelPicking = false;
+
+function hexToRgb(hex){
+  hex = hex.replace('#','');
+  if(hex.length===3) hex = hex.split('').map(x=>x+x).join('');
+  const n=parseInt(hex,16); return {r:(n>>16)&255,g:(n>>8)&255,b:n&255};
+}
+function rgbToHex(r,g,b){ return '#'+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join(''); }
+function rgbToHsv(r,g,b){ r/=255; g/=255; b/=255; const max=Math.max(r,g,b), min=Math.min(r,g,b), d=max-min;
+  let h=0; if(d){ if(max===r) h=((g-b)/d)%6; else if(max===g) h=(b-r)/d+2; else h=(r-g)/d+4; h*=60; if(h<0) h+=360; }
+  const s=max===0?0:d/max; return {h,s,v:max}; }
+function hsvToRgb(h,s,v){ const c=v*s, x=c*(1-Math.abs(((h/60)%2)-1)), m=v-c; let r=0,g=0,b=0;
+  if(h<60){r=c;g=x;} else if(h<120){r=x;g=c;} else if(h<180){g=c;b=x;} else if(h<240){g=x;b=c;} else if(h<300){r=x;b=c;} else {r=c;b=x;}
+  return {r:Math.round((r+m)*255), g:Math.round((g+m)*255), b:Math.round((b+m)*255)}; }
+
+function drawWheel(){
+  const size=wheel.width, r=size/2, img=wctx.createImageData(size,size);
+  for(let y=0;y<size;y++){
+    for(let x=0;x<size;x++){
+      const dx=x-r, dy=y-r, dist=Math.sqrt(dx*dx+dy*dy);
+      const i=(y*size+x)*4;
+      if(dist<=r){
+        let hue=(Math.atan2(dy,dx)*180/Math.PI + 360) % 360;
+        let sat=Math.min(1, dist/r);
+        const rgb=hsvToRgb(hue,sat,wheelVal);
+        img.data[i]=rgb.r; img.data[i+1]=rgb.g; img.data[i+2]=rgb.b; img.data[i+3]=255;
+      } else {
+        img.data[i+3]=0;
+      }
+    }
+  }
+  wctx.putImageData(img,0,0);
+  // marker
+  const ang=wheelHue*Math.PI/180;
+  const mx=r + Math.cos(ang)*wheelSat*r;
+  const my=r + Math.sin(ang)*wheelSat*r;
+  wctx.beginPath(); wctx.arc(mx,my,6,0,Math.PI*2); wctx.strokeStyle='#fff'; wctx.lineWidth=2; wctx.stroke();
+  wctx.beginPath(); wctx.arc(mx,my,7,0,Math.PI*2); wctx.strokeStyle='#000'; wctx.lineWidth=1; wctx.stroke();
+}
+
+function syncWheelFromColor(hex){
+  try{
+    const {r,g,b}=hexToRgb(hex); const hsv=rgbToHsv(r,g,b);
+    // preserve hue when sat/val is near 0 to avoid drift
+    if (hsv.s > 0.001 && hsv.v > 0.001) wheelHue=hsv.h;
+    if (hsv.v > 0.001) wheelSat=hsv.s;
+    wheelVal=hsv.v;
+    valSlider.value = Math.round(wheelVal*100);
+    hexReadout.textContent = hex.toLowerCase();
+    rgbReadout.textContent = `${r}, ${g}, ${b}`;
+    drawWheel();
+  }catch(e){}
+}
+
+function updateColorFromWheel(){
+  const rgb=hsvToRgb(wheelHue,wheelSat,wheelVal);
+  const hex=rgbToHex(rgb.r,rgb.g,rgb.b);
+  currentColor=hex; colorInput.value=hex;
+  if(tool==='eraser') setTool('pen');
+  updatePaletteSelection();
+  hexReadout.textContent = hex;
+  rgbReadout.textContent = `${rgb.r}, ${rgb.g}, ${rgb.b}`;
+  drawWheel();
+}
+
+function pickWheelFromEvent(e){
+  const rect=wheel.getBoundingClientRect();
+  const x=(e.clientX-rect.left) * (wheel.width/rect.width);
+  const y=(e.clientY-rect.top) * (wheel.height/rect.height);
+  const r=wheel.width/2;
+  const dx=x-r, dy=y-r;
+  const dist=Math.min(r, Math.sqrt(dx*dx+dy*dy));
+  wheelHue=(Math.atan2(dy,dx)*180/Math.PI + 360) % 360;
+  wheelSat=dist/r;
+  updateColorFromWheel();
+}
+
+wheel.addEventListener('pointerdown', e=>{ wheelPicking=true; wheel.setPointerCapture(e.pointerId); pickWheelFromEvent(e); });
+wheel.addEventListener('pointermove', e=>{ if(wheelPicking) pickWheelFromEvent(e); });
+wheel.addEventListener('pointerup', ()=>{ wheelPicking=false; });
+wheel.addEventListener('pointerleave', ()=>{ wheelPicking=false; });
+valSlider.addEventListener('input', ()=>{ wheelVal = Number(valSlider.value)/100; updateColorFromWheel(); });
+
+function setColor(c){ currentColor=c; colorInput.value=c; if(tool==='eraser') setTool('pen'); updatePaletteSelection(); syncWheelFromColor(c); }
 function updatePaletteSelection(){ [...paletteEl.children].forEach(btn=>btn.classList.toggle('selected', tool!=='eraser' && btn.dataset.color.toLowerCase()===currentColor.toLowerCase())); }
 function buildPalette(){ paletteEl.innerHTML=''; palette.forEach((c,i)=>{ const b=document.createElement('button'); b.className='swatch'; b.type='button'; b.dataset.color=c; b.style.background=c; b.title=c+' (right-click to remove)'; b.addEventListener('click',()=>setColor(c)); b.addEventListener('contextmenu',(e)=>{e.preventDefault(); palette.splice(i,1); buildPalette();}); paletteEl.appendChild(b); }); updatePaletteSelection(); }
 
@@ -433,9 +535,9 @@ view.addEventListener('pointermove', e=>{
 });
 function stopPointer(){
   if(drawing && (tool==='line'||tool==='rect'||tool==='circle') && shapePreview){ strokeOps=[]; strokeSeen=new Set(); commitShape(shapePreview); pushStrokeUndo(); shapePreview=null; shapeStart=null; }
-  if(drawing && tool==='pen'||drawing && tool==='eraser'){ pushStrokeUndo(); }
+  if(drawing && (tool==='pen'||tool==='eraser')){ pushStrokeUndo(); }
   if(drawing && tool==='select'){ shapeStart=null; movingSelection=null; }
-  drawing=false; panning=false; panStart=null; view.style.cursor=(panMode||spaceDown)?'grab':'crosshair'; draw();
+  drawing=false; panning=false; panStart=null; view.style.cursor='crosshair'; draw();
 }
 view.addEventListener('pointerup', stopPointer); view.addEventListener('pointercancel', stopPointer);
 view.addEventListener('pointerleave', ()=>{ hoverCell=null; if(!drawing && !panning) draw(); });
@@ -452,8 +554,10 @@ function undo(){ const action=undoStack.pop(); if(!action) return;
   if(action.type==='stroke'){ for(let i=action.items.length-1;i>=0;i--){ const {layerId,op}=action.items[i]; const l=layers.find(x=>x.id===layerId); if(!l) continue; for(let j=l.ops.length-1;j>=0;j--){ if(l.ops[j]===op){ l.ops.splice(j,1); break; } } } }
   else if(action.type==='clear'){ const l=layers.find(x=>x.id===action.layerId); if(l) l.ops=action.prevOps; }
   else if(action.type==='deleteLayer'){ layers.splice(action.index,0,action.layer); activeLayerId=action.layer.id; renderLayers(); }
+  else if(action.type==='clearAll'){ layers = action.prev; activeLayerId = layers.find(l=>l.id===activeLayerId)?.id || layers[0].id; renderLayers(); }
   draw();
 }
+
 
 window.addEventListener('keydown', e=>{
   if(e.code==='Space'){ spaceDown=true; if(!drawing) view.style.cursor='grab'; }
@@ -487,6 +591,12 @@ mirrorToggle.addEventListener('click', ()=>{ mirror=!mirror; mirrorToggle.classL
 
 colorInput.addEventListener('input', e=>setColor(e.target.value));
 undoBtn.addEventListener('click', undo);
+clearAllBtn.addEventListener('click', ()=>{
+  if(!layers.some(l=>l.ops.length)) return;
+  undoStack.push({type:'clearAll', prev: JSON.parse(JSON.stringify(layers))});
+  for(const l of layers) l.ops=[];
+  selection=null; draw();
+});
 addLayerBtn.addEventListener('click', ()=>{ const l={id:nextLayerId++, name:'Layer '+(nextLayerId-1), visible:true, ops:[]}; layers.push(l); activeLayerId=l.id; renderLayers(); draw(); });
 delLayerBtn.addEventListener('click', ()=>{ if(layers.length<=1) return alert('Keep at least one layer.'); const idx=layers.findIndex(l=>l.id===activeLayerId); if(idx<0) return; const [removed]=layers.splice(idx,1); undoStack.push({type:'deleteLayer', layer:removed, index:idx}); activeLayerId=layers[Math.max(0,idx-1)].id; renderLayers(); draw(); });
 renameLayerBtn.addEventListener('click', ()=>{ const l=activeLayer(); if(!l) return; const name=prompt('Layer name:', l.name); if(name){ l.name=name; renderLayers(); }});
@@ -518,7 +628,7 @@ saveProjectBtn.addEventListener('click', ()=>{ const data={version:2,layers,acti
 loadProjectInput.addEventListener('change', async (e)=>{ const file=e.target.files&&e.target.files[0]; if(!file) return; try{ const data=JSON.parse(await file.text()); if(!Array.isArray(data.layers)) throw new Error('Invalid project'); layers=data.layers; activeLayerId=data.activeLayerId||layers[0].id; nextLayerId=data.nextLayerId||(Math.max(...layers.map(l=>l.id))+1); if(Array.isArray(data.palette)) palette=data.palette; if(typeof data.scale==='number') scale=data.scale; if(typeof data.offsetX==='number') offsetX=data.offsetX; if(typeof data.offsetY==='number') offsetY=data.offsetY; undoStack=[]; buildPalette(); renderLayers(); draw(); }catch(err){ alert('Could not load project: '+err.message);} loadProjectInput.value=''; });
 
 function center(){ const rect=view.getBoundingClientRect(); offsetX=rect.width/2; offsetY=rect.height/2; }
-buildPalette(); renderLayers(); window.addEventListener('resize', resize);
+buildPalette(); renderLayers(); syncWheelFromColor(currentColor); window.addEventListener('resize', resize);
 requestAnimationFrame(()=>{ resize(); center(); clampView(); draw(); });
 </script>
 </body>
