@@ -22,6 +22,8 @@
     button, select { background:#3a3f4a; color:#eee; border:1px solid #555b66; border-radius:6px; padding:8px 10px; cursor:pointer; font-size:13px; }
     button:hover { background:#4a5160; }
     button.active { outline:2px solid #6aa9ff; background:#44506a; }
+    .toolbtn { display:inline-flex; align-items:center; gap:6px; }
+    .toolbtn svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:0 0 auto; }
     .palette { display:grid; grid-template-columns:repeat(8,24px); gap:6px; margin:8px 0 10px; }
     .swatch { width:24px; height:24px; border-radius:4px; border:1px solid #666; cursor:pointer; padding:0; }
     .swatch.selected { outline:2px solid #fff; outline-offset:1px; }
@@ -42,21 +44,27 @@
 <body>
   <div class="topbar">
     <div class="group">
-      <button id="toolPen" class="active" type="button">Pen</button>
-      <button id="toolEraser" type="button">Eraser</button>
-      <button id="toolFill" type="button">Fill</button>
-      <button id="toolLine" type="button">Line</button>
-      <button id="toolRect" type="button">Rect</button>
-      <button id="toolCircle" type="button">Circle</button>
-      <button id="toolSelect" type="button">Select</button>
+      <button id="toolPen" class="active toolbtn" type="button"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>Pen</button>
+      <button id="toolEraser" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><path d="M20 20H7L3 16l9-9 8 8-4 5Z"/><path d="M6 11l8 8"/></svg>Eraser</button>
+      <button id="toolFill" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><path d="m7 16 8-8 4 4-6 6H7l-2-2 2-2Z"/><path d="m14 7 2-2 3 3-2 2"/><path d="M19 14c0 1.7-1 3-2 3s-2-1.3-2-3 2-4 2-4 2 2.3 2 4Z"/></svg>Fill</button>
+      <button id="toolLine" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><path d="M5 19 19 5"/><circle cx="5" cy="19" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="5" r="1.5" fill="currentColor" stroke="none"/></svg>Line</button>
+      <button id="toolRect" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg>Rect</button>
+      <button id="toolCircle" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg>Circle</button>
+      <button id="toolSelect" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><path d="M4 4h4M4 4v4M20 4h-4M20 4v4M4 20h4M4 20v-4M20 20h-4M20 20v-4"/></svg>Select</button>
     </div>
     <div class="group">
-      <button id="gridToggle" class="active" type="button">Grid</button>
-      <button id="mirrorToggle" type="button">Mirror</button>
+      <button id="gridToggle" class="active toolbtn" type="button"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M10 4v16M16 4v16M4 10h16M4 16h16"/></svg>Grid</button>
+      <div style="display:inline-flex;align-items:center;gap:4px;">
+        <button id="mirrorToggle" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><path d="M12 4v16"/><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/></svg>Mirror</button>
+        <label title="Mirror eraser" style="color:#cfd5df;display:inline-flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;line-height:1;">
+          <svg viewBox="0 0 24 24" style="width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;"><path d="M20 20H7L3 16l9-9 8 8-4 5Z"/><path d="M6 11l8 8"/></svg>
+          <input id="mirrorEraser" type="checkbox" checked style="width:11px;height:11px;margin:0;" />
+        </label>
+      </div>
 
     </div>
     <div class="group">
-      <span class="small" style="font-size:12px;color:#aab2bf;">Wheel: zoom (in=finer, out=bigger). Middle mouse / Space+drag to pan.</span>
+      <span class="small" style="font-size:12px;color:#aab2bf;">Wheel: zoom (in=finer, out=bigger). Space+drag pan.</span>
     </div>
   </div>
   <div class="app">
@@ -90,6 +98,15 @@
         <input id="newPaletteColor" type="color" value="#00c2a8" />
         <button id="addColorBtn" type="button">Add color</button>
       </div>
+      <div style="margin-top:8px;">
+        <label for="paletteJson" style="font-size:12px;color:#cfd5df;">Palette JSON</label>
+        <textarea id="paletteJson" rows="3" style="width:100%;box-sizing:border-box;margin-top:4px;background:#1f2229;color:#eee;border:1px solid #555;border-radius:6px;padding:6px;font-size:11px;resize:vertical;"></textarea>
+        <div class="row" style="margin-top:6px;">
+          <button id="copyPaletteBtn" type="button">Copy JSON</button>
+          <button id="applyPaletteBtn" type="button">Apply JSON</button>
+        </div>
+      </div>
+
       <div class="row">
         <button id="exportPaletteBtn" type="button">Export palette</button>
         <label for="importPaletteInput" style="background:#3a3f4a;color:#eee;border:1px solid #555b66;border-radius:6px;padding:8px 10px;cursor:pointer;font-size:13px;">Import palette</label>
@@ -152,6 +169,9 @@ const newPaletteColor = document.getElementById('newPaletteColor');
 const addColorBtn = document.getElementById('addColorBtn');
 const exportPaletteBtn = document.getElementById('exportPaletteBtn');
 const importPaletteInput = document.getElementById('importPaletteInput');
+const paletteJson = document.getElementById('paletteJson');
+const copyPaletteBtn = document.getElementById('copyPaletteBtn');
+const applyPaletteBtn = document.getElementById('applyPaletteBtn');
 const toolBtns = {
   pen: document.getElementById('toolPen'),
   eraser: document.getElementById('toolEraser'),
@@ -163,6 +183,7 @@ const toolBtns = {
 };
 const gridToggle = document.getElementById('gridToggle');
 const mirrorToggle = document.getElementById('mirrorToggle');
+const mirrorEraserInput = document.getElementById('mirrorEraser');
 
 
 let layers = [{id:1,name:'Layer 1',visible:true,ops:[]}];
@@ -172,14 +193,16 @@ let currentColor = colorInput.value;
 let tool = 'pen';
 let showGrid = true;
 let mirror = false;
+let mirrorEraser = true;
 let spaceDown=false;
 let drawing=false, panning=false, panStart=null, hoverCell=null;
 let strokeOps=null, strokeSeen=null;
 let shapeStart=null, shapePreview=null;
 let selection=null; // {x,y,w,h}
 let movingSelection=null;
+let movedOpsPending=null;
 let palette = ['#000000','#ffffff','#ff4d6d','#ff8a00','#ffd166','#7ae582','#4cc9f0','#4361ee','#9b5de5','#f15bb5','#8d99ae','#6c584c','#2b2d42','#edf2f4','#e63946','#f4a261','#e9c46a','#2a9d8f','#264653','#a8dadc','#457b9d','#1d3557','#cdb4db','#ffafcc'];
-let scale = 16; let offsetX = 0, offsetY = 0;
+let scale = 0.75; let offsetX = 0, offsetY = 0;
 const MAX_SIZE = 16384; const MIN_COORD = -MAX_SIZE/2; const MAX_COORD = MAX_SIZE/2;
 
 function activeLayer(){ return layers.find(l=>l.id===activeLayerId) || layers[layers.length-1]; }
@@ -269,6 +292,19 @@ function draw(){
   if(shapePreview){
     ctx.fillStyle = (tool==='eraser') ? '#e6e6e6' : currentColor;
     for(const c of shapePreview){ if(c.x+c.size<left||c.x>right||c.y+c.size<top||c.y>bottom) continue; ctx.globalAlpha=0.7; ctx.fillRect(offsetX+c.x*scale, offsetY+c.y*scale, c.size*scale, c.size*scale); ctx.globalAlpha=1; }
+  }
+
+  // moving selection preview
+  if(movedOpsPending && drawing && movingSelection){
+    for(const op of movedOpsPending.moving){
+      const ox = op.x + movedOpsPending.dx;
+      const oy = op.y + movedOpsPending.dy;
+      if(op.color===null){ ctx.fillStyle='#e6e6e6'; }
+      else { ctx.fillStyle=op.color; }
+      ctx.globalAlpha = 0.85;
+      ctx.fillRect(offsetX + ox*scale, offsetY + oy*scale, op.size*scale, op.size*scale);
+      ctx.globalAlpha = 1;
+    }
   }
 
   // selection
@@ -458,12 +494,68 @@ function mirrorX(x,size){ // mirror across world x=0 axis
 function paintCell(cell, erase){
   const col = erase ? null : currentColor;
   addOp({x:cell.x,y:cell.y,size:cell.size,color:col});
-  if(mirror){ addOp({x:mirrorX(cell.x,cell.size), y:cell.y, size:cell.size, color:col}); }
+  if(mirror && (!erase || mirrorEraser)){ addOp({x:mirrorX(cell.x,cell.size), y:cell.y, size:cell.size, color:col}); }
 }
 
-function lineCells(a,b){ const step=a.size; const cells=[]; let x0=a.x,y0=a.y,x1=b.x,y1=b.y; const dx=Math.abs(x1-x0), dy=Math.abs(y1-y0); const sx=x0<x1?step:-step; const sy=y0<y1?step:-step; let err=dx-dy; while(true){ cells.push({x:x0,y:y0,size:step}); if(x0===x1&&y0===y1) break; const e2=2*err; if(e2>-dy){ err-=dy; x0+=sx; } if(e2<dx){ err+=dx; y0+=sy; } } return cells; }
-function rectCells(a,b){ const step=a.size; const x0=Math.min(a.x,b.x), y0=Math.min(a.y,b.y), x1=Math.max(a.x,b.x), y1=Math.max(a.y,b.y); const cells=[]; for(let y=y0;y<=y1;y+=step){ for(let x=x0;x<=x1;x+=step){ if(x===x0||x===x1||y===y0||y===y1) cells.push({x,y,size:step}); } } return cells; }
-function circleCells(a,b){ const step=a.size; const x0=Math.min(a.x,b.x), y0=Math.min(a.y,b.y), x1=Math.max(a.x,b.x), y1=Math.max(a.y,b.y); const cx=(x0+x1)/2, cy=(y0+y1)/2; const rx=Math.max(step,(x1-x0)/2), ry=Math.max(step,(y1-y0)/2); const cells=[]; for(let y=y0;y<=y1;y+=step){ for(let x=x0;x<=x1;x+=step){ const nx=(x+step/2-cx)/rx, ny=(y+step/2-cy)/ry; const d=nx*nx+ny*ny; if(d<=1.05 && d>=0.65) cells.push({x,y,size:step}); } } return cells; }
+function constrainPoint(a,b,tool,shift){
+  if(!shift) return b;
+  const step=a.size;
+  let dx=b.x-a.x, dy=b.y-a.y;
+  if(tool==='line'){
+    const adx=Math.abs(dx), ady=Math.abs(dy);
+    if(adx > ady*2){ dy=0; }
+    else if(ady > adx*2){ dx=0; }
+    else { const m=Math.max(adx,ady); dx=Math.sign(dx||1)*m; dy=(dy===0?0:Math.sign(dy))*m; if(ady===0) dy=0; }
+    return {x:a.x+dx, y:a.y+dy, size:step};
+  }
+  if(tool==='rect' || tool==='circle'){
+    const m=Math.max(Math.abs(dx),Math.abs(dy));
+    dx=Math.sign(dx||1)*m;
+    dy=Math.sign(dy||1)*m;
+    if(b.x===a.x) dx=0;
+    if(b.y===a.y) dy=0;
+    // keep square even when one axis is zero-ish by using m
+    dx = (b.x<a.x?-m:m);
+    dy = (b.y<a.y?-m:m);
+    return {x:a.x+dx, y:a.y+dy, size:step};
+  }
+  return b;
+}
+function lineCells(a,b,shift){ b=constrainPoint(a,b,'line',shift); const step=a.size; const cells=[]; let x0=a.x,y0=a.y,x1=b.x,y1=b.y; const dx=Math.abs(x1-x0), dy=Math.abs(y1-y0); const sx=x0<x1?step:-step; const sy=y0<y1?step:-step; let err=dx-dy; while(true){ cells.push({x:x0,y:y0,size:step}); if(x0===x1&&y0===y1) break; const e2=2*err; if(e2>-dy){ err-=dy; x0+=sx; } if(e2<dx){ err+=dx; y0+=sy; } } return cells; }
+function rectCells(a,b,shift){ b=constrainPoint(a,b,'rect',shift); const step=a.size; const x0=Math.min(a.x,b.x), y0=Math.min(a.y,b.y), x1=Math.max(a.x,b.x), y1=Math.max(a.y,b.y); const cells=[]; for(let y=y0;y<=y1;y+=step){ for(let x=x0;x<=x1;x+=step){ if(x===x0||x===x1||y===y0||y===y1) cells.push({x,y,size:step}); } } return cells; }
+function circleCells(a,b,shift){ b=constrainPoint(a,b,'circle',shift); const step=a.size; const x0=Math.min(a.x,b.x), y0=Math.min(a.y,b.y), x1=Math.max(a.x,b.x), y1=Math.max(a.y,b.y);
+  const cx=(x0+x1)/2, cy=(y0+y1)/2; const rx=Math.max(step,(x1-x0)/2), ry=Math.max(step,(y1-y0)/2);
+  const cells=[]; const seen=new Set();
+  const add=(x,y)=>{ const k=x+','+y; if(seen.has(k)) return; seen.add(k); cells.push({x,y,size:step}); };
+  // midpoint ellipse for 1-cell thick outline
+  let x=0, y=ry;
+  let rx2=rx*rx, ry2=ry*ry;
+  let px=0, py=2*rx2*y;
+  const plot=(x,y)=>{
+    add(Math.round((cx+x)/step)*step, Math.round((cy+y)/step)*step);
+    add(Math.round((cx-x)/step)*step, Math.round((cy+y)/step)*step);
+    add(Math.round((cx+x)/step)*step, Math.round((cy-y)/step)*step);
+    add(Math.round((cx-x)/step)*step, Math.round((cy-y)/step)*step);
+  };
+  // region 1
+  let p = Math.round(ry2 - (rx2*ry) + (0.25*rx2));
+  while(px < py){
+    plot(x,y);
+    x+=step; px += 2*ry2;
+    if(p < 0){ p += ry2 + px; }
+    else { y-=step; py -= 2*rx2; p += ry2 + px - py; }
+  }
+  plot(x,y);
+  // region 2
+  p = Math.round(ry2*(x+step/2)*(x+step/2) + rx2*(y-step)*(y-step) - rx2*ry2);
+  while(y >= 0){
+    plot(x,y);
+    y-=step; py -= 2*rx2;
+    if(p > 0){ p += rx2 - py; }
+    else { x+=step; px += 2*ry2; p += rx2 - py + px; }
+  }
+  return cells;
+}
 
 function getCellFromEvent(e){ const step=getStep(); const w=screenToWorld(e.clientX,e.clientY); return {x:snap(w.x,step), y:snap(w.y,step), size:step}; }
 
@@ -506,10 +598,22 @@ view.addEventListener('pointerdown', e=>{
   const cell=getCellFromEvent(e);
   if(tool==='fill'){ strokeOps=[]; strokeSeen=new Set(); floodFill(cell); pushStrokeUndo(); draw(); return; }
   if(tool==='select'){
-    if(selection && cell.x>=selection.x && cell.y>=selection.y && cell.x<selection.x+selection.w && cell.y<selection.y+selection.h){
-      movingSelection={start:cell, orig:{...selection}}; drawing=true; return;
+    if(selection && (e.ctrlKey || e.metaKey)){
+      // Ctrl+drag moves selected content
+      const l = activeLayer();
+      const prevOps = l.ops.slice();
+      const moving = [];
+      const staying = [];
+      for(const op of l.ops){
+        const inside = op.x>=selection.x && op.y>=selection.y && (op.x+op.size)<=selection.x+selection.w && (op.y+op.size)<=selection.y+selection.h;
+        if(inside) moving.push({...op}); else staying.push(op);
+      }
+      l.ops = staying;
+      movedOpsPending = {prevOps, moving, originSel:{...selection}, dx:0, dy:0};
+      movingSelection={start:cell, orig:{...selection}}; drawing=true; draw(); return;
     }
-    drawing=true; shapeStart=cell; selection=null; movingSelection=null; draw(); return;
+    // normal drag makes a new selection
+    drawing=true; shapeStart=cell; selection=null; movingSelection=null; movedOpsPending=null; draw(); return;
   }
   if(tool==='line'||tool==='rect'||tool==='circle'){ drawing=true; shapeStart=cell; shapePreview=[cell]; draw(); return; }
   drawing=true; strokeOps=[]; strokeSeen=new Set(); paintCell(cell, tool==='eraser' || e.button===2); draw();
@@ -522,10 +626,12 @@ view.addEventListener('pointermove', e=>{
   }
   if(drawing && movingSelection){
     const dx=hoverCell.x-movingSelection.start.x; const dy=hoverCell.y-movingSelection.start.y;
-    selection={...movingSelection.orig, x:movingSelection.orig.x+dx, y:movingSelection.orig.y+dy}; draw(); return;
+    selection={...movingSelection.orig, x:movingSelection.orig.x+dx, y:movingSelection.orig.y+dy};
+    if(movedOpsPending){ movedOpsPending.dx = dx; movedOpsPending.dy = dy; }
+    draw(); return;
   }
   if(drawing && (tool==='line'||tool==='rect'||tool==='circle') && shapeStart){
-    const b=hoverCell; shapePreview = tool==='line'?lineCells(shapeStart,b):tool==='rect'?rectCells(shapeStart,b):circleCells(shapeStart,b); draw(); return;
+    const b=hoverCell; shapePreview = tool==='line'?lineCells(shapeStart,b,e.shiftKey):tool==='rect'?rectCells(shapeStart,b,e.shiftKey):circleCells(shapeStart,b,e.shiftKey); draw(); return;
   }
   if(drawing && tool==='select' && shapeStart){
     const b=hoverCell; selection={x:Math.min(shapeStart.x,b.x), y:Math.min(shapeStart.y,b.y), w:Math.abs(b.x-shapeStart.x)+shapeStart.size, h:Math.abs(b.y-shapeStart.y)+shapeStart.size}; draw(); return;
@@ -533,10 +639,49 @@ view.addEventListener('pointermove', e=>{
   if(drawing && (tool==='pen'||tool==='eraser')) paintCell(hoverCell, tool==='eraser' || (e.buttons&2));
   draw();
 });
+function trimSelectionToContent(sel){
+  if(!sel) return null;
+  const l = activeLayer(); if(!l) return null;
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity, any=false;
+  for(const op of l.ops){
+    if(op.color===null) continue;
+    const ox2=op.x+op.size, oy2=op.y+op.size;
+    const sx2=sel.x+sel.w, sy2=sel.y+sel.h;
+    if(ox2 <= sel.x || op.x >= sx2 || oy2 <= sel.y || op.y >= sy2) continue;
+    any=true;
+    minX=Math.min(minX, op.x);
+    minY=Math.min(minY, op.y);
+    maxX=Math.max(maxX, ox2);
+    maxY=Math.max(maxY, oy2);
+  }
+  if(!any) return null;
+  // clamp to selection
+  minX=Math.max(minX, sel.x); minY=Math.max(minY, sel.y);
+  maxX=Math.min(maxX, sel.x+sel.w); maxY=Math.min(maxY, sel.y+sel.h);
+  return {x:minX,y:minY,w:maxX-minX,h:maxY-minY};
+}
+
 function stopPointer(){
   if(drawing && (tool==='line'||tool==='rect'||tool==='circle') && shapePreview){ strokeOps=[]; strokeSeen=new Set(); commitShape(shapePreview); pushStrokeUndo(); shapePreview=null; shapeStart=null; }
   if(drawing && (tool==='pen'||tool==='eraser')){ pushStrokeUndo(); }
-  if(drawing && tool==='select'){ shapeStart=null; movingSelection=null; }
+  if(drawing && tool==='select'){
+    if(movingSelection && selection){
+      // finalize move
+      if(movedOpsPending){
+        const l = activeLayer();
+        for(const op of movedOpsPending.moving){
+          l.ops.push({...op, x: op.x + movedOpsPending.dx, y: op.y + movedOpsPending.dy});
+        }
+        undoStack.push({type:'clear', layerId:l.id, prevOps:movedOpsPending.prevOps});
+        if(undoStack.length>MAX_UNDO) undoStack.shift();
+        movedOpsPending=null;
+      }
+    } else if(selection){
+      const trimmed = trimSelectionToContent(selection);
+      selection = trimmed;
+    }
+    shapeStart=null; movingSelection=null;
+  }
   drawing=false; panning=false; panStart=null; view.style.cursor='crosshair'; draw();
 }
 view.addEventListener('pointerup', stopPointer); view.addEventListener('pointercancel', stopPointer);
@@ -562,12 +707,15 @@ function undo(){ const action=undoStack.pop(); if(!action) return;
 window.addEventListener('keydown', e=>{
   if(e.code==='Space'){ spaceDown=true; if(!drawing) view.style.cursor='grab'; }
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); }
-  if((e.key==='Delete' || e.key==='Backspace') && selection){
-    const l=activeLayer(); if(!l) return; const removed=[]; const kept=[];
-    for(const op of l.ops){ const inside = op.x>=selection.x && op.y>=selection.y && (op.x+op.size)<=selection.x+selection.w && (op.y+op.size)<=selection.y+selection.h; if(inside){ removed.push({layerId:l.id, op}); } else kept.push(op); }
-    if(removed.length){ l.ops=kept; undoStack.push({type:'stroke', items:removed.map(r=>({layerId:r.layerId, op:r.op}))}); /* undo will try to remove again; better store clear */ }
-    // simpler: just clear by rebuilding as clear action
-    // (above is rough) - easier:
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='d'){ e.preventDefault(); selection=null; draw(); }
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='a'){ 
+    e.preventDefault(); 
+    const b=getBounds(); 
+    if(b){ selection={x:b.minX,y:b.minY,w:b.width,h:b.height}; draw(); }
+  }
+  if(e.key==='Escape'){
+    if(movedOpsPending){ const l=activeLayer(); if(l) l.ops = movedOpsPending.prevOps; movedOpsPending=null; }
+    selection=null; shapePreview=null; movingSelection=null; drawing=false; draw();
   }
 });
 window.addEventListener('keyup', e=>{ if(e.code==='Space'){ spaceDown=false; if(!panning) view.style.cursor='crosshair'; } });
@@ -587,6 +735,7 @@ function setTool(t){ tool=t; for(const [k,btn] of Object.entries(toolBtns)) btn.
 Object.entries(toolBtns).forEach(([k,btn])=>btn.addEventListener('click',()=>setTool(k)));
 gridToggle.addEventListener('click', ()=>{ showGrid=!showGrid; gridToggle.classList.toggle('active', showGrid); draw(); });
 mirrorToggle.addEventListener('click', ()=>{ mirror=!mirror; mirrorToggle.classList.toggle('active', mirror); draw(); });
+mirrorEraserInput.addEventListener('change', ()=>{ mirrorEraser = mirrorEraserInput.checked; });
 
 
 colorInput.addEventListener('input', e=>setColor(e.target.value));
@@ -607,6 +756,8 @@ clearLayerBtn.addEventListener('click', ()=>{ const l=activeLayer(); if(!l||!l.o
 addColorBtn.addEventListener('click', ()=>{ const c=newPaletteColor.value.toLowerCase(); if(!palette.includes(c)) palette.push(c); buildPalette(); setColor(c); });
 exportPaletteBtn.addEventListener('click', ()=>{ const blob=new Blob([JSON.stringify({palette},null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='palette.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href); });
 importPaletteInput.addEventListener('change', async (e)=>{ const file=e.target.files&&e.target.files[0]; if(!file) return; try{ const data=JSON.parse(await file.text()); const arr=Array.isArray(data)?data:data.palette; const cleaned=arr.filter(v=>typeof v==='string'&&/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)); if(cleaned.length){ palette=cleaned.map(v=>v.toLowerCase()); buildPalette(); } }catch(err){ alert('Could not import palette: '+err.message);} importPaletteInput.value=''; });
+copyPaletteBtn.addEventListener('click', async ()=>{ const txt = JSON.stringify(palette); paletteJson.value = txt; try{ await navigator.clipboard.writeText(txt); status.textContent='Palette JSON copied'; }catch(e){ paletteJson.select(); document.execCommand('copy'); status.textContent='Palette JSON copied'; } });
+applyPaletteBtn.addEventListener('click', ()=>{ try{ const data=JSON.parse(paletteJson.value); const arr=Array.isArray(data)?data:data.palette; if(!Array.isArray(arr)) throw new Error('Invalid palette'); const cleaned=arr.filter(v=>typeof v==='string'&&/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)); if(!cleaned.length) throw new Error('No valid colors found'); palette=cleaned.map(v=>v.toLowerCase()); buildPalette(); status.textContent='Palette applied'; }catch(err){ alert('Could not apply palette: '+err.message); } });
 
 function getBounds(){ let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity, any=false; for(const layer of layers){ if(!layer.visible) continue; for(const op of layer.ops){ if(op.color===null) continue; any=true; minX=Math.min(minX,op.x); minY=Math.min(minY,op.y); maxX=Math.max(maxX,op.x+op.size); maxY=Math.max(maxY,op.y+op.size); } } if(!any) return null; return {minX,minY,maxX,maxY,width:maxX-minX,height:maxY-minY}; }
 
