@@ -289,73 +289,71 @@ function draw(){
   const al=activeLayer();
   status.textContent = `x:${hoverCell?hoverCell.x:'-'} y:${hoverCell?hoverCell.y:'-'}\ncell: ${step} wu (${Math.round(screenStep)}px) | tool: ${tool}${mirror?' + mirror':''} | layer: ${al?al.name:'-'}`;
 
-  // dimension callout (schematic style) for visible width
-  const visW = Math.round(w / scale);
-  const visH = Math.round(h / scale);
-  const yLine = h - 18;
-  const x1 = 18;
-  const x2 = w - 18;
-  ctx.save();
-  ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-  ctx.fillStyle = 'rgba(0,0,0,0.85)';
-  ctx.lineWidth = 1;
-  // end ticks
-  ctx.beginPath();
-  ctx.moveTo(x1, yLine - 6); ctx.lineTo(x1, yLine + 6);
-  ctx.moveTo(x2, yLine - 6); ctx.lineTo(x2, yLine + 6);
-  ctx.stroke();
-  // arrows/line
-  ctx.beginPath();
-  ctx.moveTo(x1, yLine); ctx.lineTo(x2, yLine);
-  ctx.stroke();
-  // arrow heads
-  const ah = 5;
-  ctx.beginPath();
-  ctx.moveTo(x1, yLine); ctx.lineTo(x1+ah*1.8, yLine-ah); ctx.lineTo(x1+ah*1.8, yLine+ah); ctx.closePath(); ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(x2, yLine); ctx.lineTo(x2-ah*1.8, yLine-ah); ctx.lineTo(x2-ah*1.8, yLine+ah); ctx.closePath(); ctx.fill();
-  // label
-  const label = `${visW} wu`;
-  ctx.font = '12px sans-serif';
-  const tw = ctx.measureText(label).width;
-  const lx = (w - tw) / 2;
-  ctx.clearRect(lx - 6, yLine - 8, tw + 12, 16);
-  ctx.fillStyle = 'rgba(230,230,230,0.9)';
-  ctx.fillRect(lx - 6, yLine - 8, tw + 12, 16);
-  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-  ctx.strokeRect(lx - 6, yLine - 8, tw + 12, 16);
-  ctx.fillStyle = '#111';
-  ctx.fillText(label, lx, yLine + 4);
+  // dimension callout clamped to canvas bottom edge (schematic scale)
+  const niceSteps = [64,128,256,512,1024,2048,4096,8192,16384];
+  const targetPx = 180;
+  let dimStep = 16384;
+  for (const s of niceSteps) { if (s*scale >= 90 && s*scale <= 400) { dimStep = s; break; } dimStep = s; }
+  // if very zoomed out, use full canvas width
+  if (MAX_SIZE*scale <= w - 40) dimStep = MAX_SIZE;
 
-  // vertical dimension on left for height
-  const xLine = 18;
-  const yTop = 18;
-  const yBot = h - 36;
-  ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-  ctx.fillStyle = 'rgba(0,0,0,0.85)';
-  ctx.beginPath();
-  ctx.moveTo(xLine - 6, yTop); ctx.lineTo(xLine + 6, yTop);
-  ctx.moveTo(xLine - 6, yBot); ctx.lineTo(xLine + 6, yBot);
-  ctx.moveTo(xLine, yTop); ctx.lineTo(xLine, yBot);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(xLine, yTop); ctx.lineTo(xLine-ah, yTop+ah*1.8); ctx.lineTo(xLine+ah, yTop+ah*1.8); ctx.closePath(); ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(xLine, yBot); ctx.lineTo(xLine-ah, yBot-ah*1.8); ctx.lineTo(xLine+ah, yBot-ah*1.8); ctx.closePath(); ctx.fill();
-  const labelH = `${visH} wu`;
-  ctx.save();
-  ctx.translate(xLine + 14, (yTop + yBot) / 2);
-  ctx.rotate(-Math.PI/2);
-  ctx.font = '12px sans-serif';
-  const tw2 = ctx.measureText(labelH).width;
-  ctx.fillStyle = 'rgba(230,230,230,0.9)';
-  ctx.fillRect(-tw2/2 - 6, -8, tw2 + 12, 16);
-  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-  ctx.strokeRect(-tw2/2 - 6, -8, tw2 + 12, 16);
-  ctx.fillStyle = '#111';
-  ctx.fillText(labelH, -tw2/2, 4);
-  ctx.restore();
-  ctx.restore();
+  // clamp callout to visible portion of canvas bottom
+  const canvasLeft = offsetX + MIN_COORD*scale;
+  const canvasRight = offsetX + MAX_COORD*scale;
+  const canvasBottom = offsetY + MAX_COORD*scale;
+  const visLeft = Math.max(canvasLeft + 10, 20);
+  const visRight = Math.min(canvasRight - 10, w - 20);
+  if (visRight > visLeft + 40) {
+    // snap start to grid step in world coords
+    const worldLeft = (visLeft - offsetX) / scale;
+    const worldRight = (visRight - offsetX) / scale;
+    const start = Math.ceil(worldLeft / dimStep) * dimStep;
+    const end = Math.floor(worldRight / dimStep) * dimStep;
+    const yBase = Math.min(h - 14, canvasBottom + 18);
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(20,20,20,0.8)';
+    ctx.fillStyle = 'rgba(20,20,20,0.9)';
+    ctx.lineWidth = 1;
+    ctx.font = '12px sans-serif';
+
+    const drawDim = (xA, xB) => {
+      const xa = offsetX + xA*scale;
+      const xb = offsetX + xB*scale;
+      if (xb - xa < 30) return;
+      const mid = (xa + xb) / 2;
+      // ticks
+      ctx.beginPath();
+      ctx.moveTo(xa, yBase - 6); ctx.lineTo(xa, yBase + 6);
+      ctx.moveTo(xb, yBase - 6); ctx.lineTo(xb, yBase + 6);
+      ctx.moveTo(xa, yBase); ctx.lineTo(xb, yBase);
+      ctx.stroke();
+      // arrows
+      const ah = 5;
+      ctx.beginPath(); ctx.moveTo(xa, yBase); ctx.lineTo(xa+ah*1.8, yBase-ah); ctx.lineTo(xa+ah*1.8, yBase+ah); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(xb, yBase); ctx.lineTo(xb-ah*1.8, yBase-ah); ctx.lineTo(xb-ah*1.8, yBase+ah); ctx.closePath(); ctx.fill();
+      const label = `${Math.abs(xB-xA)} wu`;
+      const tw = ctx.measureText(label).width;
+      ctx.fillStyle = 'rgba(230,230,230,0.92)';
+      ctx.fillRect(mid - tw/2 - 5, yBase - 8, tw + 10, 16);
+      ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+      ctx.strokeRect(mid - tw/2 - 5, yBase - 8, tw + 10, 16);
+      ctx.fillStyle = '#111';
+      ctx.fillText(label, mid - tw/2, yBase + 4);
+      ctx.strokeStyle = 'rgba(20,20,20,0.8)';
+      ctx.fillStyle = 'rgba(20,20,20,0.9)';
+    };
+
+    if (end > start) {
+      for (let x = start; x < end; x += dimStep) drawDim(x, x + dimStep);
+    } else {
+      // fallback: show visible canvas width
+      const a = Math.max(MIN_COORD, Math.ceil(worldLeft/ dimStep)*dimStep);
+      const b = Math.min(MAX_COORD, a + dimStep);
+      drawDim(Math.max(MIN_COORD, Math.floor(worldLeft/64)*64), Math.min(MAX_COORD, Math.ceil(worldRight/64)*64));
+    }
+    ctx.restore();
+  }
 }
 
 function renderLayers(){ layersEl.innerHTML=''; for(let i=layers.length-1;i>=0;i--){ const l=layers[i]; const div=document.createElement('div'); div.className='layer'+(l.id===activeLayerId?' active':''); div.style.opacity = l.visible ? '1' : '0.45'; const vis=document.createElement('button'); vis.textContent=l.visible?'On':'Off'; vis.title='Toggle visibility'; vis.addEventListener('click',(e)=>{e.stopPropagation(); l.visible=!l.visible; renderLayers(); draw();}); const name=document.createElement('div'); name.className='name'; name.textContent=l.name; name.style.textDecoration = l.visible ? 'none' : 'line-through'; div.appendChild(vis); div.appendChild(name); div.addEventListener('click',()=>{activeLayerId=l.id; renderLayers(); draw();}); layersEl.appendChild(div);} }
