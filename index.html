@@ -31,16 +31,34 @@
     #wheel { display:block; width:200px; height:200px; border-radius:50%; cursor:crosshair; margin: 6px auto; touch-action:none; }
     #valSlider { width:100%; margin-top:6px; }
     .color-readout { font-size:12px; color:#cfd5df; display:flex; justify-content:space-between; align-items:center; margin-top:4px; }
-    #view { display:block; width:100%; height:100%; background:#bfbfbf; cursor:crosshair; }
+    #view { display:block; width:100%; height:100%; background:#bfbfbf; cursor:crosshair; touch-action:none; -ms-touch-action:none; user-select:none; -webkit-user-select:none; }
     .status { position:absolute; left:10px; bottom:46px; background:rgba(0,0,0,0.55); color:#fff; padding:10px 12px; border-radius:8px; font-size:12px; pointer-events:none; white-space:pre-line; min-width: 140px; line-height: 1.6; }
+    @media (max-width: 980px) {
+      body { overflow:auto; }
+      .app { flex-direction:column; overflow:visible; min-height:auto; }
+      .main { order:1; min-height: 58vh; height: 58vh; border-bottom:1px solid #3a3f4a; }
+      .panel { order:2; width:auto; min-width:0; border-right:none; border-bottom:1px solid #3a3f4a; overflow:visible; }
+      .panel-right { order:3; width:auto; min-width:0; border-left:none; overflow:visible; }
+      .status { bottom:10px; }
+    }
+    @media (pointer: coarse) {
+      button, select { padding:10px 12px; font-size:14px; }
+      .layer button { padding:8px 10px; font-size:12px; }
+      .swatch { min-width:28px; }
+    }
     .hint { font-size:12px; color:#aab2bf; margin-top:10px; line-height:1.5; }
     .block { background:#1d2027; border:1px solid #4a5160; border-radius:8px; padding:10px; margin:0 -2px 12px -2px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.03); }
     .block h2 { font-size:11px; margin:0 0 8px; color:#9aa4b2; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
-    .layers { border:1px solid #444; border-radius:8px; padding:8px; background:#1f2229; margin-bottom:10px; }
-    .layer { display:flex; align-items:center; gap:6px; padding:6px; border-radius:6px; margin-bottom:4px; background:#2b2f38; cursor:pointer; }
-    .layer.active { outline:2px solid #6aa9ff; }
-    .layer .name { flex:1; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .layer button { padding:2px 6px; font-size:12px; }
+    .layers { border:1px solid #3e4552; border-radius:10px; padding:8px; background:#171a20; margin-bottom:10px; min-height: 120px; max-height: 42vh; overflow:auto; }
+    .layer { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:8px; margin-bottom:6px; background:#252a33; cursor:pointer; border:1px solid transparent; transition:background .12s, border-color .12s, transform .05s; }
+    .layer:hover { background:#2d3440; }
+    .layer.active { border-color:#6aa9ff; background:#2a3444; box-shadow: inset 0 0 0 1px rgba(106,169,255,0.25); }
+    .layer .name { flex:1; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#e6e9ef; }
+    .layer button { padding:4px 8px; font-size:11px; min-width:34px; background:#3a404b; border:1px solid #596273; border-radius:6px; color:#dce2ea; }
+    .layer button:hover { background:#4a5260; }
+    .panel-right .row { gap:8px; }
+    .panel-right .row button { flex:1; background:#353a44; border:1px solid #596273; }
+    .panel-right .row button:hover { background:#454c58; }
   </style>
 </head>
 <body>
@@ -53,20 +71,41 @@
       <button id="toolRect" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg>Rect</button>
       <button id="toolCircle" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg>Circle</button>
       <button id="toolSelect" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><path d="M4 4h4M4 4v4M20 4h-4M20 4v4M4 20h4M4 20v-4M20 20h-4M20 20v-4"/></svg>Select</button>
+      <button id="toolPick" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><path d="m3 21 6-6"/><path d="m14 4 6 6-7 7-6-6Z"/><path d="m12 6 2-2 6 6-2 2"/></svg>Pick</button>
+      <button id="panToggle" class="toolbtn" type="button" title="Pan mode (touch)"><svg viewBox="0 0 24 24"><path d="M7 11V5a1 1 0 0 1 2 0v6"/><path d="M9 11V4a1 1 0 0 1 2 0v7"/><path d="M11 11V5a1 1 0 0 1 2 0v6"/><path d="M13 11V7a1 1 0 0 1 2 0v7l2 2v-2a1 1 0 0 1 2 0v3c0 2-2 4-4 4H9c-2 0-3-1-4-3l-2-4 2-1 2 1"/></svg>Hand</button>
     </div>
     <div class="group">
       <button id="gridToggle" class="active toolbtn" type="button"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M10 4v16M16 4v16M4 10h16M4 16h16"/></svg>Grid</button>
-      <div style="display:inline-flex;align-items:center;gap:4px;">
-        <button id="mirrorToggle" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><path d="M12 4v16"/><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/></svg>Mirror</button>
+      <div style="position:relative;display:inline-flex;align-items:center;gap:4px;">
+        <div style="display:inline-flex;align-items:stretch;">
+          <button id="mirrorToggle" class="toolbtn" type="button" style="border-top-right-radius:0;border-bottom-right-radius:0;"><svg viewBox="0 0 24 24"><path d="M12 4v16"/><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/></svg>Mirror</button>
+          <button id="mirrorMenuBtn" type="button" style="border-top-left-radius:0;border-bottom-left-radius:0;border-left:0;padding:0 8px;display:inline-flex;align-items:center;"><svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><path d="m6 9 6 6 6-6"/></svg></button>
+        </div>
         <label title="Mirror eraser" style="color:#cfd5df;display:inline-flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;line-height:1;">
           <svg viewBox="0 0 24 24" style="width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;"><path d="M20 20H7L3 16l9-9 8 8-4 5Z"/><path d="M6 11l8 8"/></svg>
           <input id="mirrorEraser" type="checkbox" checked style="width:11px;height:11px;margin:0;" />
         </label>
+        <div id="mirrorMenu" style="display:none;position:absolute;top:100%;left:0;margin-top:6px;background:#252830;border:1px solid #555b66;border-radius:8px;padding:8px;z-index:30;min-width:170px;box-shadow:0 8px 20px rgba(0,0,0,0.35);">
+          <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:6px;"><input id="mirrorV" type="checkbox" checked /> <span id="lblMirrorV">Vertical</span></label>
+          <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:8px;"><input id="mirrorH" type="checkbox" /> <span id="lblMirrorH">Horizontal</span></label>
+          <button id="mirrorZoneBtn" type="button" class="toolbtn" style="width:100%;justify-content:flex-start;"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5" stroke-dasharray="2 2"/></svg>Draw zone</button>
+          <button id="mirrorZoneClearBtn" type="button" style="width:100%;margin-top:6px;">Clear zone</button>
+          <div style="font-size:11px;color:#aab2bf;margin-top:6px;">Draw a rectangle to limit mirroring.</div>
+        </div>
       </div>
 
     </div>
     <div class="group">
-      <span class="small" style="font-size:12px;color:#aab2bf;">Wheel: zoom (in=finer, out=bigger). Space+drag pan.</span>
+      <span id="topHint" class="small" style="font-size:12px;color:#aab2bf;">Wheel: zoom (in=finer, out=bigger). Space+drag pan.</span>
+    </div>
+    <div class="group" style="margin-left:auto;">
+      <button id="swapColorsBtn" type="button" title="Swap primary/secondary colors" style="display:inline-flex;align-items:center;gap:6px;">
+        <span id="swapPrimaryDot" style="width:12px;height:12px;border-radius:3px;border:1px solid #888;background:#ff4d6d;display:inline-block;"></span>
+        <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><path d="M7 16l-4-4 4-4"/><path d="M3 12h18"/><path d="M17 8l4 4-4 4"/></svg>
+        <span id="swapSecondaryDot" style="width:12px;height:12px;border-radius:3px;border:1px solid #888;background:#ffffff;display:inline-block;"></span>
+      </button>
+      <button id="settingsBtn" type="button" title="Settings">Settings</button>
+      <button id="langBtn" type="button" title="Language">EN / RU</button>
     </div>
   </div>
   <div class="app">
@@ -74,14 +113,14 @@
       <h1>PixelGrid</h1>
 
       <div class="block">
-        <h2>Project</h2>
+        <h2 id="hdrProject">Project</h2>
         <div class="row">
           <button id="saveProjectBtn" type="button">Save project</button>
-          <label for="loadProjectInput" style="background:#3a3f4a;color:#eee;border:1px solid #555b66;border-radius:6px;padding:8px 10px;cursor:pointer;font-size:13px;">Load project</label>
+          <label id="lblLoadProject" for="loadProjectInput" style="background:#3a3f4a;color:#eee;border:1px solid #555b66;border-radius:6px;padding:8px 10px;cursor:pointer;font-size:13px;">Load project</label>
           <input id="loadProjectInput" type="file" accept=".json,application/json" style="display:none" />
         </div>
-        <div class="row" style="margin-bottom:0;">
-          <label for="format">Export</label>
+        <div class="row">
+          <label id="lblExport" for="format">Export</label>
           <select id="format">
             <option value="image/png">PNG</option>
             <option value="image/jpeg">JPG</option>
@@ -89,39 +128,57 @@
           </select>
           <button id="saveBtn" type="button">Save</button>
         </div>
+        <div class="row" style="margin-bottom:0;">
+          <button id="restrictBtn" type="button">Restrict area</button>
+        </div>
+        <div id="restrictPanel" style="display:none;margin-top:8px;padding:8px;border:1px solid #4a5160;border-radius:6px;background:#1a1d24;">
+          <div class="row">
+            <label for="restrictW">W</label>
+            <input id="restrictW" type="number" min="1" max="16384" value="1024" style="width:80px;" />
+            <label for="restrictH">H</label>
+            <input id="restrictH" type="number" min="1" max="16384" value="1024" style="width:80px;" />
+          </div>
+          <div class="row" style="margin-bottom:0;">
+            <button id="restrictApplyBtn" type="button">Apply</button>
+            <button id="restrictOkBtn" type="button">OK</button>
+            <button id="restrictCancelBtn" type="button">Cancel</button>
+          </div>
+          <div id="lblRestrictDrag" style="font-size:11px;color:#aab2bf;margin-top:6px;">Drag the frame to move it before OK.</div>
+        </div>
       </div>
 
       <div class="block">
-        <h2>Tool</h2>
+        <h2 id="hdrTool">Tool</h2>
         <div class="row" style="align-items:flex-end;gap:12px;">
           <div style="text-align:center;">
-            <div style="font-size:11px;color:#aab2bf;margin-bottom:4px;">LMB</div>
+            <div id="lblLmb" style="font-size:11px;color:#aab2bf;margin-bottom:4px;">LMB</div>
             <input id="color" type="color" value="#ff4d6d" title="Primary (LMB)" style="width:46px;height:46px;" />
           </div>
           <div style="text-align:center;">
-            <div style="font-size:11px;color:#aab2bf;margin-bottom:4px;">RMB</div>
+            <div id="lblRmb" style="font-size:11px;color:#aab2bf;margin-bottom:4px;">RMB</div>
             <input id="color2" type="color" value="#ffffff" title="Secondary (RMB)" style="width:46px;height:46px;" />
           </div>
         </div>
         <div class="row" style="margin-bottom:0;">
           <button id="undoBtn" type="button">Undo</button>
+          <button id="redoBtn" type="button">Redo</button>
           <button id="clearAllBtn" type="button">Clear all</button>
         </div>
       </div>
 
       <div class="block">
-        <h2>Palette</h2>
+        <h2 id="hdrPalette">Palette</h2>
         <div class="palette" id="palette"></div>
         <div class="row">
           <button id="addColorBtn" type="button">Add color</button>
         </div>
         <div class="row">
           <button id="exportPaletteBtn" type="button">Export palette</button>
-          <label for="importPaletteInput" style="background:#3a3f4a;color:#eee;border:1px solid #555b66;border-radius:6px;padding:8px 10px;cursor:pointer;font-size:13px;">Import palette</label>
+          <label id="lblImportPalette" for="importPaletteInput" style="background:#3a3f4a;color:#eee;border:1px solid #555b66;border-radius:6px;padding:8px 10px;cursor:pointer;font-size:13px;">Import palette</label>
           <input id="importPaletteInput" type="file" accept=".json,application/json" style="display:none" />
         </div>
         <div style="margin-top:4px;">
-          <label for="paletteJson" style="font-size:12px;color:#cfd5df;">Palette JSON</label>
+          <label id="lblPaletteJson" for="paletteJson" style="font-size:12px;color:#cfd5df;">Palette JSON</label>
           <textarea id="paletteJson" rows="3" style="width:100%;box-sizing:border-box;margin-top:4px;background:#1f2229;color:#eee;border:1px solid #555;border-radius:6px;padding:6px;font-size:11px;resize:vertical;"></textarea>
           <div class="row" style="margin-top:6px;margin-bottom:0;">
             <button id="copyPaletteBtn" type="button">Copy JSON</button>
@@ -131,7 +188,7 @@
       </div>
 
       <div class="block">
-        <h2>Color wheel</h2>
+        <h2 id="hdrWheel">Color wheel</h2>
         <div class="wheel-wrap" style="margin-top:0;">
           <canvas id="wheel" width="200" height="200"></canvas>
           <input id="valSlider" type="range" min="0" max="100" value="100" />
@@ -139,21 +196,34 @@
         </div>
       </div>
 
-      <div class="hint">
-        LMB: primary color<br>
-        RMB: secondary color<br>
+      <div class="hint" id="hintBox">
+        LMB: selected tool<br>
+        RMB: pen or eraser (secondary color)<br>
+        Right-click Pen/Eraser tool: set RMB tool<br>
         Palette right-click: set secondary<br>
         Palette Shift+click: remove<br>
-        Select: drag select, Ctrl+drag move, Del clear<br>
-        Mirror: mirrors across vertical axis at x=0
+        Select: drag select, Ctrl+drag move, Del clear
       </div>
     </div>
     <div class="main">
       <canvas id="view"></canvas>
       <div class="status" id="status"></div>
+      <div id="restrictOverlay" style="display:none;position:absolute;left:0;top:0;background:rgba(30,34,42,0.96);border:1px solid #5a6270;border-radius:10px;padding:10px;z-index:20;min-width:220px;box-shadow:0 8px 24px rgba(0,0,0,0.35);pointer-events:auto;">
+        <div id="lblRestrictTitle" style="font-size:12px;color:#cfd5df;margin-bottom:8px;font-weight:600;">Restrict area</div>
+        <div class="row">
+          <label for="restrictW2">W</label>
+          <input id="restrictW2" type="number" min="1" max="16384" value="1024" style="width:80px;" />
+          <label for="restrictH2">H</label>
+          <input id="restrictH2" type="number" min="1" max="16384" value="1024" style="width:80px;" />
+        </div>
+        <div class="row" style="margin-bottom:0;">
+          <button id="restrictOkBtn2" type="button">OK</button>
+          <button id="restrictCancelBtn2" type="button">Cancel</button>
+        </div>
+      </div>
     </div>
     <div class="panel-right">
-      <label>Layers</label>
+      <label id="lblLayers">Layers</label>
       <div class="layers" id="layers"></div>
       <div class="row">
         <button id="addLayerBtn" type="button">Add</button>
@@ -167,16 +237,72 @@
       </div>
     </div>
   </div>
+  <div id="settingsModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:50;align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#252830;border:1px solid #555b66;border-radius:12px;min-width:min(560px,calc(100vw - 32px));max-width:620px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,0.4);">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+        <div id="settingsTitle" style="font-size:16px;font-weight:600;">Settings</div>
+        <button id="settingsCloseBtn" type="button">Close</button>
+      </div>
+      <div style="font-size:12px;color:#aab2bf;margin-bottom:12px;" id="settingsHint">Set tablet/pen/mouse buttons for actions.</div>
+      <div id="bindList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <div class="row" style="margin-top:12px;margin-bottom:0;">
+        <button id="bindResetBtn" type="button">Reset defaults</button>
+      </div>
+      <div style="margin-top:14px;font-size:12px;color:#aab2bf;line-height:1.5;" id="settingsKeys">
+        Keyboard: <b>+</b>/<b>=</b> zoom in, <b>-</b> zoom out, Space+drag pan, wheel zoom.
+      </div>
+    </div>
+  </div>
 <script>
 const view = document.getElementById('view');
 const ctx = view.getContext('2d');
 const status = document.getElementById('status');
+const langBtn = document.getElementById('langBtn');
+const swapColorsBtn = document.getElementById('swapColorsBtn');
+const swapPrimaryDot = document.getElementById('swapPrimaryDot');
+const swapSecondaryDot = document.getElementById('swapSecondaryDot');
 const colorInput = document.getElementById('color');
 const color2Input = document.getElementById('color2');
 const undoBtn = document.getElementById('undoBtn');
+const redoBtn = document.getElementById('redoBtn');
 const clearAllBtn = document.getElementById('clearAllBtn');
 const saveBtn = document.getElementById('saveBtn');
 const formatSel = document.getElementById('format');
+const restrictBtn = document.getElementById('restrictBtn');
+const restrictPanel = document.getElementById('restrictPanel');
+const restrictW = document.getElementById('restrictW');
+const restrictH = document.getElementById('restrictH');
+const restrictApplyBtn = document.getElementById('restrictApplyBtn');
+const restrictOkBtn = document.getElementById('restrictOkBtn');
+const restrictCancelBtn = document.getElementById('restrictCancelBtn');
+const restrictOverlay = document.getElementById('restrictOverlay');
+const restrictW2 = document.getElementById('restrictW2');
+const restrictH2 = document.getElementById('restrictH2');
+const restrictOkBtn2 = document.getElementById('restrictOkBtn2');
+const restrictCancelBtn2 = document.getElementById('restrictCancelBtn2');
+function positionRestrictOverlay(){
+  if(!restrictArea || restrictOverlay.style.display==='none'){ return; }
+  const rect = view.getBoundingClientRect();
+  const mainRect = view.parentElement.getBoundingClientRect();
+  const ow = restrictOverlay.offsetWidth || 240;
+  const oh = restrictOverlay.offsetHeight || 120;
+  const rx = rect.left - mainRect.left + (offsetX + restrictArea.x*scale);
+  const ry = rect.top - mainRect.top + (offsetY + restrictArea.y*scale);
+  const rw = restrictArea.w*scale;
+  const rh = restrictArea.h*scale;
+  let left = rx + rw/2 - ow/2;
+  let top = ry + rh - oh - 12; // inside bottom
+  if (rh < oh + 40 || rw < ow + 40) {
+    // place outside below frame
+    top = ry + rh + 12;
+  }
+  const maxL = mainRect.width - ow - 8;
+  const maxT = mainRect.height - oh - 8;
+  left = Math.max(8, Math.min(maxL, left));
+  top = Math.max(8, Math.min(maxT, top));
+  restrictOverlay.style.left = left + 'px';
+  restrictOverlay.style.top = top + 'px';
+}
 const saveProjectBtn = document.getElementById('saveProjectBtn');
 const loadProjectInput = document.getElementById('loadProjectInput');
 const layersEl = document.getElementById('layers');
@@ -201,22 +327,67 @@ const toolBtns = {
   rect: document.getElementById('toolRect'),
   circle: document.getElementById('toolCircle'),
   select: document.getElementById('toolSelect'),
+  pick: document.getElementById('toolPick'),
 };
 const gridToggle = document.getElementById('gridToggle');
+const panToggle = document.getElementById('panToggle');
+const settingsBtn = document.getElementById('settingsBtn');
+const settingsModal = document.getElementById('settingsModal');
+const settingsCloseBtn = document.getElementById('settingsCloseBtn');
+const bindList = document.getElementById('bindList');
+const bindResetBtn = document.getElementById('bindResetBtn');
 const mirrorToggle = document.getElementById('mirrorToggle');
 const mirrorEraserInput = document.getElementById('mirrorEraser');
+const mirrorMenuBtn = document.getElementById('mirrorMenuBtn');
+const mirrorMenu = document.getElementById('mirrorMenu');
+const mirrorVInput = document.getElementById('mirrorV');
+const mirrorHInput = document.getElementById('mirrorH');
+const mirrorZoneBtn = document.getElementById('mirrorZoneBtn');
+const mirrorZoneClearBtn = document.getElementById('mirrorZoneClearBtn');
 
 
 let layers = [{id:1,name:'Layer 1',visible:true,ops:[]}];
 let activeLayerId = 1; let nextLayerId = 2;
-let undoStack = []; const MAX_UNDO = 300;
+let undoStack = []; let redoStack = []; const MAX_UNDO = 300;
+function pushUndo(action){ undoStack.push(action); if(undoStack.length>MAX_UNDO) undoStack.shift(); redoStack.length = 0; }
 let currentColor = colorInput.value;
 let secondaryColor = (color2Input && color2Input.value) || '#ffffff';
+let rmbTool = 'pen'; // 'pen' | 'eraser'
+let strokeIsRmb = false;
 let tool = 'pen';
 let showGrid = true;
 let mirror = false;
 let mirrorEraser = true;
+let mirrorV = true;
+let mirrorH = false;
+let mirrorZone = null; // {x,y,w,h}
+let mirrorZoneMode = false;
+let mirrorZoneDrag = null;
 let spaceDown=false;
+let panMode=false;
+const activePointers = new Map();
+let pinch = null;
+const DEFAULT_BINDS = { "1":"pan", "2":"secondary_draw", "3":"zoom_out", "4":"zoom_in" };
+function loadBinds(){
+  try{
+    const raw=JSON.parse(localStorage.getItem('pixelgrid_binds')||'{}');
+    // migrate old shape
+    if(raw && ('btn1' in raw || 'btn2' in raw)){
+      const m = {"1":raw.btn1||DEFAULT_BINDS["1"],"2":raw.btn2||DEFAULT_BINDS["2"],"3":raw.btn3||DEFAULT_BINDS["3"],"4":raw.btn4||DEFAULT_BINDS["4"]};
+      return { ...DEFAULT_BINDS, ...m };
+    }
+    return { ...DEFAULT_BINDS, ...(raw||{}) };
+  }catch(_){ return { ...DEFAULT_BINDS }; }
+}
+let buttonBinds = loadBinds();
+function saveBinds(){ localStorage.setItem('pixelgrid_binds', JSON.stringify(buttonBinds)); }
+function getBindForButton(btn){ return buttonBinds[String(btn)] || 'none'; }
+
+const DEFAULT_KEY_BINDS = {};
+function loadKeyBinds(){ try{ return { ...DEFAULT_KEY_BINDS, ...(JSON.parse(localStorage.getItem('pixelgrid_keybinds')||'{}')||{}) }; }catch(_){ return { ...DEFAULT_KEY_BINDS }; } }
+let keyBinds = loadKeyBinds();
+function saveKeyBinds(){ localStorage.setItem('pixelgrid_keybinds', JSON.stringify(keyBinds)); }
+function getBindForKey(code){ return keyBinds[String(code)] || null; }
 let drawing=false, panning=false, panStart=null, hoverCell=null;
 let strokeOps=null, strokeSeen=null;
 let shapeStart=null, shapePreview=null;
@@ -227,32 +398,63 @@ let movedOpsPending=null;
 let palette = ['#000000','#ffffff','#ff4d6d','#ff8a00','#ffd166','#7ae582','#4cc9f0','#4361ee','#9b5de5','#f15bb5','#8d99ae','#6c584c','#2b2d42','#edf2f4','#e63946','#f4a261','#e9c46a','#2a9d8f','#264653','#a8dadc','#457b9d','#1d3557','#cdb4db','#ffafcc'];
 let scale = 0.75; let offsetX = 0, offsetY = 0;
 const MAX_SIZE = 16384; const MIN_COORD = -MAX_SIZE/2; const MAX_COORD = MAX_SIZE/2;
+let restrictArea = null; // {x,y,w,h,active,editing}
+let restrictDrag = null;
+function getRestrictHandle(worldX, worldY){
+  if(!restrictArea) return null;
+  const r = restrictArea;
+  const margin = Math.max(6, 10/scale);
+  const nearL = Math.abs(worldX - r.x) <= margin;
+  const nearR = Math.abs(worldX - (r.x+r.w)) <= margin;
+  const nearT = Math.abs(worldY - r.y) <= margin;
+  const nearB = Math.abs(worldY - (r.y+r.h)) <= margin;
+  const withinX = worldX >= r.x-margin && worldX <= r.x+r.w+margin;
+  const withinY = worldY >= r.y-margin && worldY <= r.y+r.h+margin;
+  if(nearL && nearT && withinX && withinY) return 'nw';
+  if(nearR && nearT && withinX && withinY) return 'ne';
+  if(nearL && nearB && withinX && withinY) return 'sw';
+  if(nearR && nearB && withinX && withinY) return 'se';
+  if(nearT && withinX && Math.abs(worldY-r.y)<=margin) return 'n';
+  if(nearB && withinX && Math.abs(worldY-(r.y+r.h))<=margin) return 's';
+  if(nearL && withinY && Math.abs(worldX-r.x)<=margin) return 'w';
+  if(nearR && withinY && Math.abs(worldX-(r.x+r.w))<=margin) return 'e';
+  return null;
+}
 
 function activeLayer(){ return layers.find(l=>l.id===activeLayerId) || layers[layers.length-1]; }
 function getStep(){ const steps=[1,2,4,8,16,32,64,128,256,512,1024,2048,4096]; const target=24; let best=1,bd=Infinity; for(const s of steps){ const d=Math.abs(s*scale-target); if(d<bd){bd=d;best=s;} } return best; }
+function activeBounds(){
+  if(restrictArea && restrictArea.active){
+    return {minX:restrictArea.x, minY:restrictArea.y, maxX:restrictArea.x+restrictArea.w, maxY:restrictArea.y+restrictArea.h, w:restrictArea.w, h:restrictArea.h};
+  }
+  return {minX:MIN_COORD, minY:MIN_COORD, maxX:MAX_COORD, maxY:MAX_COORD, w:MAX_SIZE, h:MAX_SIZE};
+}
 function canvasFits(){
   const rect=view.getBoundingClientRect();
-  return (MAX_SIZE*scale <= rect.width) && (MAX_SIZE*scale <= rect.height);
+  const b = activeBounds();
+  return (b.w*scale <= rect.width) && (b.h*scale <= rect.height);
 }
 function clampView(){
   const rect=view.getBoundingClientRect(); const w=rect.width, h=rect.height;
-  // don't zoom out further than showing y -9728..9728
-  const minScale = h / (9728 * 2);
+  const b = activeBounds();
+  // don't zoom out further than showing a bit beyond bounds (same rule)
+  const limitH = b.h * (9728/8192);
+  const minScale = h / limitH;
   if (scale < minScale) scale = minScale;
-  const canvasW = MAX_SIZE * scale;
-  const canvasH = MAX_SIZE * scale;
+  const areaW = b.w * scale;
+  const areaH = b.h * scale;
 
-  if (canvasFits()) {
-    // center canvas when fully visible
-    offsetX = (w - canvasW) / 2 - MIN_COORD*scale;
-    offsetY = (h - canvasH) / 2 - MIN_COORD*scale;
+  if (areaW <= w && areaH <= h) {
+    // center bounds when fully visible
+    offsetX = (w - areaW) / 2 - b.minX*scale;
+    offsetY = (h - areaH) / 2 - b.minY*scale;
     return;
   }
 
-  const left = offsetX + MIN_COORD*scale;
-  const top = offsetY + MIN_COORD*scale;
-  const right = left + canvasW;
-  const bottom = top + canvasH;
+  const left = offsetX + b.minX*scale;
+  const top = offsetY + b.minY*scale;
+  const right = left + areaW;
+  const bottom = top + areaH;
   const margin = 120; // small void allowed
   if (right < margin) offsetX += (margin - right);
   if (bottom < margin) offsetY += (margin - bottom);
@@ -264,6 +466,10 @@ function screenToWorld(px,py){ const rect=view.getBoundingClientRect(); return {
 function snap(v,step){ return Math.floor(v/step)*step; }
 function getCellFromEvent(e){ const step=getStep(); const w=screenToWorld(e.clientX,e.clientY); return {x:snap(w.x,step), y:snap(w.y,step), size:step}; }
 function inBounds(x,y,size){ return x>=MIN_COORD && y>=MIN_COORD && (x+size)<=MAX_COORD && (y+size)<=MAX_COORD; }
+function inRestrict(x,y,size=0){
+  if(!restrictArea) return true;
+  return x >= restrictArea.x && y >= restrictArea.y && (x+size) <= (restrictArea.x+restrictArea.w) && (y+size) <= (restrictArea.y+restrictArea.h);
+}
 
 function drawOpsToContext(targetCtx, bounds, includeErasedAsClear=true){
   for(const layer of layers){
@@ -278,11 +484,21 @@ function drawOpsToContext(targetCtx, bounds, includeErasedAsClear=true){
 function draw(){
   const rect=view.getBoundingClientRect(); const w=rect.width,h=rect.height; const step=getStep();
   ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,view.width,view.height); ctx.restore();
-  // transparency-ish neutral background
-  ctx.fillStyle='#c8c8c8'; ctx.fillRect(0,0,w,h);
-  // subtle checker
-  const chk = Math.max(8, Math.min(32, step*scale));
-  for(let y=0;y<h;y+=chk){ for(let x=0;x<w;x+=chk){ if(((x/chk+y/chk)&1)===0){ ctx.fillStyle='#d6d6d6'; ctx.fillRect(x,y,chk,chk);} } }
+  // workspace background (dark grid with dots at intersections)
+  ctx.fillStyle='#1a1f28'; ctx.fillRect(0,0,w,h);
+  const bgStep = 32;
+  ctx.strokeStyle = 'rgba(120,150,190,0.10)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for(let x=0; x<=w; x+=bgStep){ ctx.moveTo(x+0.5,0); ctx.lineTo(x+0.5,h); }
+  for(let y=0; y<=h; y+=bgStep){ ctx.moveTo(0,y+0.5); ctx.lineTo(w,y+0.5); }
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(160,190,230,0.28)';
+  for(let y=0; y<=h; y+=bgStep){
+    for(let x=0; x<=w; x+=bgStep){
+      ctx.fillRect(x-1, y-1, 2, 2);
+    }
+  }
 
   const left=(-offsetX)/scale, top=(-offsetY)/scale, right=(w-offsetX)/scale, bottom=(h-offsetY)/scale;
   // draw canvas bounds
@@ -310,6 +526,94 @@ function draw(){
   }
   // bounds outline
   ctx.strokeStyle='rgba(0,0,0,0.35)'; ctx.lineWidth=1; ctx.strokeRect(bx1+0.5,by1+0.5,bw,bh);
+
+  // restrict area overlay
+  if(restrictArea){
+    const rx = offsetX + restrictArea.x*scale;
+    const ry = offsetY + restrictArea.y*scale;
+    const rw = restrictArea.w*scale;
+    const rh = restrictArea.h*scale;
+    // dim outside
+    ctx.save();
+    ctx.fillStyle = 'rgba(20,24,32,0.35)';
+    // top
+    ctx.fillRect(bx1, by1, bw, Math.max(0, ry - by1));
+    // bottom
+    ctx.fillRect(bx1, ry+rh, bw, Math.max(0, (by1+bh) - (ry+rh)));
+    // left
+    ctx.fillRect(bx1, ry, Math.max(0, rx-bx1), rh);
+    // right
+    ctx.fillRect(rx+rw, ry, Math.max(0, (bx1+bw)-(rx+rw)), rh);
+    // dotted frame
+    ctx.strokeStyle = restrictArea.editing ? 'rgba(0,180,255,0.95)' : 'rgba(0,180,255,0.75)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8,6]);
+    ctx.strokeRect(rx, ry, rw, rh);
+    ctx.setLineDash([]);
+    // handles when editing
+    if(restrictArea.editing){
+      const hs = 7;
+      const pts = [
+        [rx,ry],[rx+rw/2,ry],[rx+rw,ry],
+        [rx,ry+rh/2],[rx+rw,ry+rh/2],
+        [rx,ry+rh],[rx+rw/2,ry+rh],[rx+rw,ry+rh]
+      ];
+      ctx.fillStyle='rgba(0,180,255,0.95)';
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1;
+      for(const [px,py] of pts){ ctx.fillRect(px-hs/2,py-hs/2,hs,hs); ctx.strokeRect(px-hs/2,py-hs/2,hs,hs); }
+      const cxp = rx + rw/2, cyp = ry + rh/2;
+      ctx.fillStyle='rgba(255,255,255,0.9)';
+      ctx.fillRect(cxp-4,cyp-1,8,2); ctx.fillRect(cxp-1,cyp-4,2,8);
+    }
+    ctx.restore();
+  }
+
+  // mirror zone highlight
+  if(mirrorZone){
+    const zx=offsetX+mirrorZone.x*scale, zy=offsetY+mirrorZone.y*scale, zw=mirrorZone.w*scale, zh=mirrorZone.h*scale;
+    ctx.save();
+    ctx.strokeStyle='rgba(255,170,0,0.95)';
+    ctx.lineWidth=2;
+    ctx.setLineDash([6,5]);
+    ctx.strokeRect(zx,zy,zw,zh);
+    ctx.setLineDash([]);
+    ctx.fillStyle='rgba(255,170,0,0.06)';
+    ctx.fillRect(zx,zy,zw,zh);
+    // center lines for symmetry
+    if(mirror && mirrorV){
+      const cx = zx + zw/2;
+      ctx.strokeStyle='rgba(255,120,80,0.95)';
+      ctx.lineWidth=1.5;
+      ctx.setLineDash([8,5]);
+      ctx.beginPath(); ctx.moveTo(cx, zy); ctx.lineTo(cx, zy+zh); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if(mirror && mirrorH){
+      const cy = zy + zh/2;
+      ctx.strokeStyle='rgba(255,120,80,0.95)';
+      ctx.lineWidth=1.5;
+      ctx.setLineDash([8,5]);
+      ctx.beginPath(); ctx.moveTo(zx, cy); ctx.lineTo(zx+zw, cy); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  } else if(mirror && (mirrorV || mirrorH)){
+    // show global symmetry axes at world origin
+    ctx.save();
+    ctx.strokeStyle='rgba(255,120,80,0.75)';
+    ctx.lineWidth=1;
+    ctx.setLineDash([8,6]);
+    if(mirrorV){
+      const x0 = offsetX + 0*scale;
+      ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x0, view.height/(window.devicePixelRatio||1)); ctx.stroke();
+    }
+    if(mirrorH){
+      const y0 = offsetY + 0*scale;
+      ctx.beginPath(); ctx.moveTo(0, y0); ctx.lineTo(view.width/(window.devicePixelRatio||1), y0); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
 
   // shape preview
   if(shapePreview){
@@ -341,17 +645,32 @@ function draw(){
   // hover
   if(hoverCell){
     const hx=offsetX+hoverCell.x*scale, hy=offsetY+hoverCell.y*scale, hs=hoverCell.size*scale;
-    // bigger, clearer highlight (visual only)
-    ctx.strokeStyle='rgba(0,120,255,0.95)';
-    ctx.lineWidth=3;
-    ctx.strokeRect(hx-2,hy-2,hs+4,hs+4);
-    ctx.strokeStyle='rgba(255,255,255,0.9)';
-    ctx.lineWidth=1;
-    ctx.strokeRect(hx-4,hy-4,hs+8,hs+8);
+    // color preview + dual rim (primary inside, secondary outside)
+    ctx.save();
+    ctx.fillStyle = currentColor;
+    ctx.globalAlpha = 0.22;
+    ctx.fillRect(hx, hy, hs, hs);
+    ctx.globalAlpha = 1;
+    // inner rim = primary
+    ctx.strokeStyle = currentColor;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(hx-1, hy-1, hs+2, hs+2);
+    // outer rim = secondary
+    ctx.strokeStyle = secondaryColor;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(hx-4, hy-4, hs+8, hs+8);
+    // contrast outline
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(hx-6, hy-6, hs+12, hs+12);
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.strokeRect(hx+1, hy+1, hs-2, hs-2);
+    ctx.restore();
+
     const label=String(hoverCell.size);
     ctx.font='bold 13px sans-serif';
     const tw=ctx.measureText(label).width;
-    const bx=hx+hs+10, by=Math.max(16,hy-6);
+    const bx=hx+hs+12, by=Math.max(16,hy-8);
     ctx.fillStyle='rgba(0,0,0,0.72)';
     ctx.fillRect(bx-4, by-14, tw+8, 18);
     ctx.fillStyle='#fff';
@@ -371,16 +690,24 @@ function draw(){
   const visibleWu = w / scale;
   const niceSteps = [1,2,4,8,16,32,64,128,256,512,1024,2048,4096,8192,16384];
   let dimStep = 1;
-  for (const s of niceSteps) { if (s <= visibleWu) dimStep = s; }
+  for (const s of niceSteps) { if (s <= visibleWu && s <= MAX_SIZE) dimStep = s; }
   const yBase = h - 18;
   const segW = dimStep * scale;
   const x1 = (w - segW) / 2;
   const x2 = x1 + segW;
   ctx.save();
-  ctx.strokeStyle = 'rgba(20,20,20,0.8)';
-  ctx.fillStyle = 'rgba(20,20,20,0.9)';
-  ctx.lineWidth = 1;
   ctx.font = '12px sans-serif';
+  // halo for contrast on any background
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x1, yBase - 6); ctx.lineTo(x1, yBase + 6);
+  ctx.moveTo(x2, yBase - 6); ctx.lineTo(x2, yBase + 6);
+  ctx.moveTo(x1, yBase); ctx.lineTo(x2, yBase);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(20,20,20,0.9)';
+  ctx.fillStyle = 'rgba(20,20,20,0.95)';
+  ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(x1, yBase - 6); ctx.lineTo(x1, yBase + 6);
   ctx.moveTo(x2, yBase - 6); ctx.lineTo(x2, yBase + 6);
@@ -392,17 +719,27 @@ function draw(){
   const label = `${dimStep} wu`;
   const tw = ctx.measureText(label).width;
   const mid = w / 2;
-  ctx.fillStyle = 'rgba(230,230,230,0.92)';
-  ctx.fillRect(mid - tw/2 - 5, yBase - 8, tw + 10, 16);
-  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-  ctx.strokeRect(mid - tw/2 - 5, yBase - 8, tw + 10, 16);
+  ctx.fillStyle = 'rgba(230,230,230,0.95)';
+  ctx.fillRect(mid - tw/2 - 6, yBase - 9, tw + 12, 18);
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.strokeRect(mid - tw/2 - 6, yBase - 9, tw + 12, 18);
   ctx.fillStyle = '#111';
   ctx.fillText(label, mid - tw/2, yBase + 4);
   ctx.restore();
-
+  positionRestrictOverlay();
 }
 
-function renderLayers(){ layersEl.innerHTML=''; for(let i=layers.length-1;i>=0;i--){ const l=layers[i]; const div=document.createElement('div'); div.className='layer'+(l.id===activeLayerId?' active':''); div.style.opacity = l.visible ? '1' : '0.45'; const vis=document.createElement('button'); vis.textContent=l.visible?'On':'Off'; vis.title='Toggle visibility'; vis.addEventListener('click',(e)=>{e.stopPropagation(); l.visible=!l.visible; renderLayers(); draw();}); const name=document.createElement('div'); name.className='name'; name.textContent=l.name; name.style.textDecoration = l.visible ? 'none' : 'line-through'; div.appendChild(vis); div.appendChild(name); div.addEventListener('click',()=>{activeLayerId=l.id; renderLayers(); draw();}); layersEl.appendChild(div);} }
+function renderLayers(){ layersEl.innerHTML=''; for(let i=layers.length-1;i>=0;i--){ const l=layers[i]; const div=document.createElement('div'); div.className='layer'+(l.id===activeLayerId?' active':''); div.style.opacity = l.visible ? '1' : '0.55'; 
+  const vis=document.createElement('button'); 
+  vis.textContent=l.visible ? (lang==='ru'?'\u0412\u043a\u043b':'On') : (lang==='ru'?'\u0412\u044b\u043a\u043b':'Off'); 
+  vis.title=lang==='ru'?'\u041f\u043e\u043a\u0430\u0437\u0430\u0442\u044c/\u0441\u043a\u0440\u044b\u0442\u044c':'Toggle visibility'; 
+  vis.style.opacity = l.visible ? '1' : '0.75';
+  vis.addEventListener('click',(e)=>{e.stopPropagation(); l.visible=!l.visible; renderLayers(); draw();}); 
+  const name=document.createElement('div'); name.className='name'; name.textContent=l.name; name.style.textDecoration = l.visible ? 'none' : 'line-through'; 
+  const dot=document.createElement('span');
+  dot.style.cssText='width:8px;height:8px;border-radius:50%;flex:0 0 8px;background:'+(l.id===activeLayerId?'#6aa9ff':'#666')+';';
+  div.appendChild(dot); div.appendChild(name); div.appendChild(vis); 
+  div.addEventListener('click',()=>{activeLayerId=l.id; renderLayers(); draw();}); layersEl.appendChild(div);} }
 const wheel = document.getElementById('wheel');
 const wctx = wheel.getContext('2d');
 const valSlider = document.getElementById('valSlider');
@@ -514,7 +851,205 @@ wheel.addEventListener('pointerleave', ()=>{ wheelPicking=false; });
 wheel.addEventListener('contextmenu', e=>e.preventDefault());
 valSlider.addEventListener('input', ()=>{ wheelVal = Number(valSlider.value)/100; updateColorFromWheel(); });
 
-function setColor(c){ currentColor=c; colorInput.value=c; if(tool==='eraser') setTool('pen'); updatePaletteSelection(); syncWheelFromColor(c); }
+const I18N = {
+  en: {
+    topHint: 'Wheel: zoom (in=finer, out=bigger). Space+drag to move view.',
+    langBtn: 'EN / RU',
+    swapTitle: 'Swap primary/secondary colors',
+    settings:'Settings', close:'Close',
+    settingsHint:'Configure pen/mouse buttons. On many pens, the lower barrel button is Right click and the upper one is Middle/Side.',
+    bindMiddle:'Middle button (btn 1)', bindRight:'Right button (btn 2)', bindSide1:'Side button 1 (btn 3)', bindSide2:'Side button 2 (btn 4)',
+    actNone:'None', actPan:'Hand (move view)', actZoomIn:'Zoom in', actZoomOut:'Zoom out', actEyedropper:'Eyedropper', actSecondary:'Secondary draw (pen/eraser)',
+    settingsKeys:'Keyboard: <b>+</b>/<b>=</b> zoom in, <b>-</b> zoom out, Space+drag to move view, wheel zoom.',
+    project:'Project', saveProject:'Save project', loadProject:'Load project', export:'Export', save:'Save',
+    restrictArea:'Restrict area', restrictDrag:'Drag the frame to move it before OK.', apply:'Apply', ok:'OK', cancel:'Cancel',
+    tool:'Tool', lmb:'LMB', rmb:'RMB', undo:'Undo', redo:'Redo', clearAll:'Clear all',
+    palette:'Palette', addColor:'Add color', exportPalette:'Export palette', importPalette:'Import palette',
+    paletteJson:'Palette JSON', copyJson:'Copy JSON', applyJson:'Apply JSON',
+    colorWheel:'Color wheel',
+    hint:`LMB: selected tool<br>RMB: pen or eraser (secondary color)<br>Right-click Pen/Eraser tool: set RMB tool<br>Palette right-click: set secondary<br>Palette Shift+click: remove<br>Select: drag select, Ctrl+drag move, Del clear`,
+    layers:'Layers', add:'Add', del:'Delete', rename:'Rename', up:'Up', down:'Down', clearLayer:'Clear layer',
+    pen:'Pen', eraser:'Eraser', fill:'Fill', line:'Line', rect:'Rect', circle:'Circle', select:'Select', pick:'Pick', pan:'Hand', grid:'Grid', mirror:'Mirror',
+    mirrorV:'Vertical', mirrorH:'Horizontal', drawZone:'Draw zone', clearZone:'Clear zone', mirrorHint:'Draw a rectangle to limit mirroring.',
+    restrictTitle:'Restrict area',
+    noDrawSave:'No drawing to save yet.', savedPrefix:'Saved ', projectSaved:'Project saved.', invalidProject:'Invalid project file.', invalidPalette:'Invalid palette file.', noDrawingToSaveYet:'No drawing to save yet.'
+  },
+  ru: {
+    topHint: '\u041a\u043e\u043b\u0435\u0441\u043e: \u043c\u0430\u0441\u0448\u0442\u0430\u0431 (\u0432\u0432\u0435\u0440\u0445=\u043c\u0435\u043b\u044c\u0447\u0435, \u0432\u043d\u0438\u0437=\u043a\u0440\u0443\u043f\u043d\u0435\u0435). \u041f\u0440\u043e\u0431\u0435\u043b+\u043f\u0435\u0440\u0435\u0442\u0430\u0441\u043a\u0438\u0432\u0430\u043d\u0438\u0435 \u2014 \u0434\u0432\u0438\u0433\u0430\u0442\u044c \u0445\u043e\u043b\u0441\u0442.',
+    langBtn: 'RU / EN',
+    swapTitle: '\u041f\u043e\u043c\u0435\u043d\u044f\u0442\u044c \u043e\u0441\u043d\u043e\u0432\u043d\u043e\u0439/\u0432\u0442\u043e\u0440\u0438\u0447\u043d\u044b\u0439 \u0446\u0432\u0435\u0442\u0430',
+    settings:'\u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438', close:'\u0417\u0430\u043a\u0440\u044b\u0442\u044c',
+    settingsHint:'\u041d\u0430\u0441\u0442\u0440\u043e\u0439\u0442\u0435 \u043a\u043d\u043e\u043f\u043a\u0438 \u043f\u0435\u0440\u0430/\u043c\u044b\u0448\u0438. \u0427\u0430\u0441\u0442\u043e \u043d\u0438\u0436\u043d\u044f\u044f кнопка пера — это ПКМ, а верхняя — средняя/боковая.',
+    bindMiddle:'\u0421редн\u044f\u044f \u043a\u043d\u043e\u043f\u043a\u0430 (\u043a\u043d. 1)', bindRight:'\u041f\u0440\u0430\u0432\u0430\u044f \u043a\u043d\u043e\u043f\u043a\u0430 (\u043a\u043d. 2)', bindSide1:'\u0411\u043e\u043a\u043e\u0432\u0430\u044f \u043a\u043d\u043e\u043f\u043a\u0430 1 (\u043a\u043d. 3)', bindSide2:'\u0411\u043e\u043a\u043e\u0432\u0430\u044f \u043a\u043d\u043e\u043f\u043a\u0430 2 (\u043a\u043d. 4)',
+    actNone:'\u041d\u0435\u0442', actPan:'\u0420\u0443\u043a\u0430 (\u0434\u0432\u0438\u0433\u0430\u0442\u044c \u0445\u043e\u043b\u0441\u0442)', actZoomIn:'\u041f\u0440\u0438\u0431\u043b\u0438\u0437\u0438\u0442\u044c', actZoomOut:'\u041e\u0442\u0434\u0430\u043b\u0438\u0442\u044c', actEyedropper:'\u041f\u0438\u043f\u0435\u0442\u043a\u0430', actSecondary:'\u0412\u0442\u043e\u0440\u0438\u0447\u043d\u043e\u0435 \u0440\u0438\u0441\u043e\u0432\u0430\u043d\u0438\u0435 (\u043f\u0435\u0440\u043e/\u043b\u0430\u0441\u0442\u0438\u043a)',
+    settingsKeys:'\u041a\u043b\u0430\u0432\u0438\u0430\u0442\u0443\u0440\u0430: <b>+</b>/<b>=</b> \u043f\u0440\u0438\u0431\u043b\u0438\u0437\u0438\u0442\u044c, <b>-</b> \u043e\u0442\u0434\u0430\u043b\u0438\u0442\u044c, \u041f\u0440\u043e\u0431\u0435\u043b+\u043f\u0435\u0440\u0435\u0442\u0430\u0441\u043a\u0438\u0432\u0430\u043d\u0438\u0435 \u2014 \u043f\u0430\u043d\u043e\u0440\u0430\u043c\u0430, \u043a\u043e\u043b\u0435\u0441\u043e \u2014 \u043c\u0430\u0441\u0448\u0442\u0430\u0431.',
+    project:'\u041f\u0440\u043e\u0435\u043a\u0442', saveProject:'\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u043f\u0440\u043e\u0435\u043a\u0442', loadProject:'\u0417\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u043f\u0440\u043e\u0435\u043a\u0442', export:'\u042d\u043a\u0441\u043f\u043e\u0440\u0442', save:'\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c',
+    restrictArea:'\u041e\u0433\u0440\u0430\u043d\u0438\u0447\u0438\u0442\u044c \u043e\u0431\u043b\u0430\u0441\u0442\u044c', restrictDrag:'\u041f\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u0440\u0430\u043c\u043a\u0443, \u0437\u0430\u0442\u0435\u043c \u043d\u0430\u0436\u043c\u0438\u0442\u0435 OK.', apply:'\u041f\u0440\u0438\u043c\u0435\u043d\u0438\u0442\u044c', ok:'OK', cancel:'\u041e\u0442\u043c\u0435\u043d\u0430',
+    tool:'\u0418\u043d\u0441\u0442\u0440\u0443\u043c\u0435\u043d\u0442', lmb:'\u041b\u041a\u041c', rmb:'\u041f\u041a\u041c', undo:'\u041e\u0442\u043c\u0435\u043d\u0430', redo:'\u041f\u043e\u0432\u0442\u043e\u0440', clearAll:'\u041e\u0447\u0438\u0441\u0442\u0438\u0442\u044c \u0432\u0441\u0451',
+    palette:'\u041f\u0430\u043b\u0438\u0442\u0440\u0430', addColor:'\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c \u0446\u0432\u0435\u0442', exportPalette:'\u042d\u043a\u0441\u043f\u043e\u0440\u0442 \u043f\u0430\u043b\u0438\u0442\u0440\u044b', importPalette:'\u0418\u043c\u043f\u043e\u0440\u0442 \u043f\u0430\u043b\u0438\u0442\u0440\u044b',
+    paletteJson:'JSON \u043f\u0430\u043b\u0438\u0442\u0440\u044b', copyJson:'\u041a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u0442\u044c JSON', applyJson:'\u041f\u0440\u0438\u043c\u0435\u043d\u0438\u0442\u044c JSON',
+    colorWheel:'\u0426\u0432\u0435\u0442\u043e\u0432\u043e\u0439 \u043a\u0440\u0443\u0433',
+    hint:`\u041b\u041a\u041c: \u0432\u044b\u0431\u0440\u0430\u043d\u043d\u044b\u0439 \u0438\u043d\u0441\u0442\u0440\u0443\u043c\u0435\u043d\u0442<br>\u041f\u041a\u041c: \u043f\u0435\u0440\u043e \u0438\u043b\u0438 \u043b\u0430\u0441\u0442\u0438\u043a (\u0432\u0442\u043e\u0440\u0438\u0447\u043d\u044b\u0439 \u0446\u0432\u0435\u0442)<br>\u041f\u041a\u041c \u043f\u043e \u0438\u043d\u0441\u0442\u0440\u0443\u043c\u0435\u043d\u0442\u0443 \u041f\u0435\u0440\u043e/\u041b\u0430\u0441\u0442\u0438\u043a: \u0432\u044b\u0431\u0440\u0430\u0442\u044c \u0438\u043d\u0441\u0442\u0440\u0443\u043c\u0435\u043d\u0442 \u0434\u043b\u044f \u041f\u041a\u041c<br>\u041f\u041a\u041c \u043f\u043e \u043f\u0430\u043b\u0438\u0442\u0440\u0435: \u0437\u0430\u0434\u0430\u0442\u044c \u0432\u0442\u043e\u0440\u0438\u0447\u043d\u044b\u0439 \u0446\u0432\u0435\u0442<br>Shift+\u043a\u043b\u0438\u043a \u043f\u043e \u043f\u0430\u043b\u0438\u0442\u0440\u0435: \u0443\u0434\u0430\u043b\u0438\u0442\u044c<br>\u0412\u044b\u0434\u0435\u043b\u0435\u043d\u0438\u0435: \u0442\u044f\u043d\u0443\u0442\u044c \u0434\u043b\u044f \u0432\u044b\u0431\u043e\u0440\u0430, Ctrl+\u043f\u0435\u0440\u0435\u0442\u0430\u0441\u043a\u0438\u0432\u0430\u043d\u0438\u0435 \u2014 \u043f\u0435\u0440\u0435\u043c\u0435\u0441\u0442\u0438\u0442\u044c, Del \u2014 \u043e\u0447\u0438\u0441\u0442\u0438\u0442\u044c`,
+    layers:'\u0421\u043b\u043e\u0438', add:'\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c', del:'\u0423\u0434\u0430\u043b\u0438\u0442\u044c', rename:'\u041f\u0435\u0440\u0435\u0438\u043c\u0435\u043d.', up:'\u0412\u0432\u0435\u0440\u0445', down:'\u0412\u043d\u0438\u0437', clearLayer:'\u041e\u0447\u0438\u0441\u0442\u0438\u0442\u044c \u0441\u043b\u043e\u0439',
+    pen:'\u041f\u0435\u0440\u043e', eraser:'\u041b\u0430\u0441\u0442\u0438\u043a', fill:'\u0417\u0430\u043b\u0438\u0432\u043a\u0430', line:'\u041b\u0438\u043d\u0438\u044f', rect:'\u041f\u0440\u044f\u043c\u043e\u0443\u0433.', circle:'\u041a\u0440\u0443\u0433', select:'\u0412\u044b\u0434\u0435\u043b\u0435\u043d\u0438\u0435', pick:'\u041f\u0438\u043f\u0435\u0442\u043a\u0430', pan:'\u0420ука', grid:'\u0421етка', mirror:'\u0417еркало',
+    mirrorV:'\u0412\u0435\u0440\u0442\u0438\u043a\u0430\u043b\u044c', mirrorH:'\u0413\u043e\u0440\u0438\u0437\u043e\u043d\u0442\u0430\u043b\u044c', drawZone:'\u0417\u043e\u043d\u0430', clearZone:'\u0423\u0431\u0440\u0430\u0442\u044c \u0437\u043e\u043d\u0443', mirrorHint:'\u041d\u0430\u0440\u0438\u0441\u0443\u0439\u0442\u0435 \u043f\u0440\u044f\u043c\u043e\u0443\u0433\u043e\u043b\u044c\u043d\u0438\u043a \u0434\u043b\u044f \u043e\u0433\u0440\u0430\u043d\u0438\u0447\u0435\u043d\u0438\u044f \u0437\u0435\u0440\u043a\u0430\u043b\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f.',
+    restrictTitle:'\u041e\u0433\u0440\u0430\u043d\u0438\u0447\u0435\u043d\u0438\u0435 \u043e\u0431\u043b\u0430\u0441\u0442\u0438',
+    noDrawSave:'\u041f\u043e\u043a\u0430 \u043d\u0435\u0447\u0435\u0433\u043e \u0441\u043e\u0445\u0440\u0430\u043d\u044f\u0442\u044c.', savedPrefix:'\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u043e: ', projectSaved:'\u041f\u0440\u043e\u0435\u043a\u0442 \u0441\u043e\u0445\u0440\u0430\u043d\u0451\u043d.', invalidProject:'\u041d\u0435\u0432\u0435\u0440\u043d\u044b\u0439 \u0444\u0430\u0439\u043b \u043f\u0440\u043e\u0435\u043a\u0442\u0430.', invalidPalette:'\u041d\u0435\u0432\u0435\u0440\u043d\u044b\u0439 \u0444\u0430\u0439\u043b \u043f\u0430\u043b\u0438\u0442\u0440\u044b.', noDrawingToSaveYet:'\u041f\u043e\u043a\u0430 \u043d\u0435\u0447\u0435\u0433\u043e \u0441\u043e\u0445\u0440\u0430\u043d\u044f\u0442\u044c.'
+  }
+};
+let lang = localStorage.getItem('pixelgrid_lang') === 'ru' ? 'ru' : 'en';
+function t(key){ return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key; }
+function setBtnLabel(btn, text){
+  if(!btn) return;
+  const svg = btn.querySelector('svg');
+  if(svg){
+    Array.from(btn.childNodes).forEach(n=>{ if(n.nodeType===Node.TEXT_NODE) n.remove(); });
+    btn.appendChild(document.createTextNode(text));
+  } else {
+    btn.textContent = text;
+  }
+}
+let captureAction = null;
+function bindActionOptions(){
+  const L = I18N[lang];
+  return [
+    ['pan', L.actPan],
+    ['zoom_in', L.actZoomIn],
+    ['zoom_out', L.actZoomOut],
+    ['eyedropper', L.actEyedropper],
+    ['secondary_draw', L.actSecondary],
+  ];
+}
+function buttonLabel(btnNum){
+  const n = String(btnNum);
+  if(n==='0') return (lang==='ru' ? '\u041b\u041a\u041c' : 'LMB');
+  if(n==='1') return (lang==='ru' ? '\u0421\u0440\u0435\u0434\u043d\u044f\u044f \u043a\u043d\u043e\u043f\u043a\u0430' : 'Middle button');
+  if(n==='2') return (lang==='ru' ? '\u041f\u041a\u041c' : 'Right button');
+  if(n==='3') return (lang==='ru' ? '\u0411\u043e\u043a\u043e\u0432\u0430\u044f 1' : 'Side button 1');
+  if(n==='4') return (lang==='ru' ? '\u0411\u043e\u043a\u043e\u0432\u0430\u044f 2' : 'Side button 2');
+  return (lang==='ru' ? `\u041a\u043d\u043e\u043f\u043a\u0430 ${n}` : `Button ${n}`);
+}
+function actionBoundButton(action){
+  for(const [btn, act] of Object.entries(buttonBinds)){ if(act === action) return btn; }
+  return null;
+}
+function actionBoundKey(action){
+  for(const [key, act] of Object.entries(keyBinds)){ if(act === action) return key; }
+  return null;
+}
+function refreshBindSelects(){ renderBindList(); }
+function renderBindList(){
+  if(!bindList) return;
+  bindList.innerHTML='';
+  for(const [action, label] of bindActionOptions()){
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #3e4552;border-radius:8px;background:#1d2027;';
+    const name=document.createElement('div'); name.style.cssText='flex:1;font-size:13px;color:#e6e9ef;'; name.textContent=label;
+    const current=document.createElement('div'); current.style.cssText='min-width:160px;font-size:12px;color:#aab2bf;text-align:right;';
+    const boundBtn = actionBoundButton(action);
+    const boundKey = actionBoundKey(action);
+    if(boundKey) current.textContent = (lang==='ru' ? `\u041a\u043b\u0430\u0432\u0438\u0448\u0430: ${boundKey}` : `Key: ${boundKey}`);
+    else if(boundBtn) current.textContent = buttonLabel(boundBtn) + ` (btn ${boundBtn})`;
+    else current.textContent = (lang==='ru' ? '\u041d\u0435 \u043d\u0430\u0437\u043d\u0430\u0447\u0435\u043d\u043e' : 'Not set');
+    const setBtn=document.createElement('button'); setBtn.type='button';
+    const isCap = captureAction === action;
+    setBtn.textContent = isCap ? (lang==='ru' ? '\u041d\u0430\u0436\u043c\u0438\u0442\u0435 \u043a\u043d\u043e\u043f\u043a\u0443/\u043a\u043b\u0430\u0432\u0438\u0448\u0443...' : 'Press button/key...') : (lang==='ru' ? '\u041d\u0430\u0437\u043d\u0430\u0447\u0438\u0442\u044c' : 'Set');
+    setBtn.style.minWidth='150px';
+    if(isCap){ setBtn.style.outline='2px solid #6aa9ff'; setBtn.style.background='#44506a'; }
+    setBtn.addEventListener('click', (e)=>{
+      e.preventDefault(); e.stopPropagation();
+      captureAction = (captureAction === action) ? null : action;
+      renderBindList();
+    });
+    const clearBtn=document.createElement('button'); clearBtn.type='button'; clearBtn.textContent=(lang==='ru'?'\u0421\u0431\u0440\u043e\u0441':'Clear');
+    clearBtn.addEventListener('click', (e)=>{
+      e.preventDefault(); e.stopPropagation();
+      for(const [btn, act] of Object.entries(buttonBinds)){ if(act===action) delete buttonBinds[btn]; }
+      for(const [k, act] of Object.entries(keyBinds)){ if(act===action) delete keyBinds[k]; }
+      saveBinds(); saveKeyBinds(); renderBindList();
+    });
+    row.appendChild(name); row.appendChild(current); row.appendChild(setBtn); row.appendChild(clearBtn);
+    bindList.appendChild(row);
+  }
+}
+function setBind(key, value){
+  buttonBinds[key] = value;
+  saveBinds();
+}
+
+function applyLang(){
+  const L = I18N[lang];
+  document.documentElement.lang = lang;
+  const setText = (id, val)=>{ const el=document.getElementById(id); if(el) el.textContent=val; };
+  const setHTML = (id, val)=>{ const el=document.getElementById(id); if(el) el.innerHTML=val; };
+  setText('topHint', L.topHint);
+  setText('langBtn', L.langBtn);
+  const swapBtn = document.getElementById('swapColorsBtn'); if(swapBtn) swapBtn.title = L.swapTitle;
+  setText('hdrProject', L.project);
+  setText('saveProjectBtn', L.saveProject);
+  setText('lblLoadProject', L.loadProject);
+  setText('lblExport', L.export);
+  setBtnLabel(document.getElementById('saveBtn'), L.save);
+  setBtnLabel(document.getElementById('restrictBtn'), L.restrictArea);
+  setText('lblRestrictDrag', L.restrictDrag);
+  setBtnLabel(document.getElementById('restrictApplyBtn'), L.apply);
+  setBtnLabel(document.getElementById('restrictOkBtn'), L.ok);
+  setBtnLabel(document.getElementById('restrictCancelBtn'), L.cancel);
+  setBtnLabel(document.getElementById('restrictOkBtn2'), L.ok);
+  setBtnLabel(document.getElementById('restrictCancelBtn2'), L.cancel);
+  setText('lblRestrictTitle', L.restrictTitle);
+  setText('hdrTool', L.tool);
+  setText('lblLmb', L.lmb);
+  setText('lblRmb', L.rmb);
+  setBtnLabel(document.getElementById('undoBtn'), L.undo);
+  setBtnLabel(document.getElementById('redoBtn'), L.redo);
+  setBtnLabel(document.getElementById('clearAllBtn'), L.clearAll);
+  setText('hdrPalette', L.palette);
+  setBtnLabel(document.getElementById('addColorBtn'), L.addColor);
+  setBtnLabel(document.getElementById('exportPaletteBtn'), L.exportPalette);
+  setText('lblImportPalette', L.importPalette);
+  setText('lblPaletteJson', L.paletteJson);
+  setBtnLabel(document.getElementById('copyPaletteBtn'), L.copyJson);
+  setBtnLabel(document.getElementById('applyPaletteBtn'), L.applyJson);
+  setText('hdrWheel', L.colorWheel);
+  setHTML('hintBox', L.hint);
+  setText('lblLayers', L.layers);
+  setBtnLabel(document.getElementById('addLayerBtn'), L.add);
+  setBtnLabel(document.getElementById('delLayerBtn'), L.del);
+  setBtnLabel(document.getElementById('renameLayerBtn'), L.rename);
+  setBtnLabel(document.getElementById('upLayerBtn'), L.up);
+  setBtnLabel(document.getElementById('downLayerBtn'), L.down);
+  setBtnLabel(document.getElementById('clearLayerBtn'), L.clearLayer);
+  setBtnLabel(toolBtns.pen, L.pen);
+  setBtnLabel(toolBtns.eraser, L.eraser);
+  setBtnLabel(toolBtns.fill, L.fill);
+  setBtnLabel(toolBtns.line, L.line);
+  setBtnLabel(toolBtns.rect, L.rect);
+  setBtnLabel(toolBtns.circle, L.circle);
+  setBtnLabel(toolBtns.select, L.select);
+  setBtnLabel(toolBtns.pick, L.pick);
+  setBtnLabel(panToggle, L.pan);
+  setBtnLabel(gridToggle, L.grid);
+  setBtnLabel(mirrorToggle, L.mirror);
+  setText('lblMirrorV', L.mirrorV);
+  setText('lblMirrorH', L.mirrorH);
+  setBtnLabel(mirrorZoneBtn, L.drawZone);
+  setBtnLabel(mirrorZoneClearBtn, L.clearZone);
+  setText('lblMirrorHint', L.mirrorHint);
+  setBtnLabel(document.getElementById('settingsBtn'), L.settings);
+  setBtnLabel(document.getElementById('settingsCloseBtn'), L.close);
+  setText('settingsTitle', L.settings);
+  setText('settingsHint', L.settingsHint);
+  const sk = document.getElementById('settingsKeys'); if(sk) sk.innerHTML = L.settingsKeys;
+  setBtnLabel(document.getElementById('bindResetBtn'), (lang==='ru' ? '\u0421\u0431\u0440\u043e\u0441\u0438\u0442\u044c' : 'Reset defaults'));
+  setText('settingsHint', (lang==='ru' ? '\u041d\u0430\u0436\u043c\u0438\u0442\u0435 "\u041d\u0430\u0437\u043d\u0430\u0447\u0438\u0442\u044c" \u0440\u044f\u0434\u043e\u043c \u0441 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435\u043c, \u0437\u0430\u0442\u0435\u043c \u043d\u0430\u0436\u043c\u0438\u0442\u0435 \u043a\u043d\u043e\u043f\u043a\u0443 \u043f\u0435\u0440\u0430/\u043c\u044b\u0448\u0438.' : 'Click "Set button" next to an action, then press your pen/mouse button.'));
+  refreshBindSelects();
+  renderLayers();
+  draw();
+}
+
+function updateColorDots(){ if(swapPrimaryDot) swapPrimaryDot.style.background=currentColor; if(swapSecondaryDot) swapSecondaryDot.style.background=secondaryColor; }
+function setColor(c){ currentColor=c; colorInput.value=c; if(tool==='eraser') setTool('pen'); updatePaletteSelection(); syncWheelFromColor(c); updateColorDots(); }
 function updatePaletteSelection(){ [...paletteEl.children].forEach(btn=>btn.classList.toggle('selected', tool!=='eraser' && btn.dataset.color.toLowerCase()===currentColor.toLowerCase())); }
 function buildPalette(){
   paletteEl.innerHTML='';
@@ -529,20 +1064,65 @@ function buildPalette(){
   updatePaletteSelection();
 }
 
-function pushStrokeUndo(){ if(strokeOps && strokeOps.length){ undoStack.push({type:'stroke', items:strokeOps}); if(undoStack.length>MAX_UNDO) undoStack.shift(); } strokeOps=null; strokeSeen=null; }
-function addOp(op){ const layer=activeLayer(); if(!layer||!layer.visible) return false; if(!inBounds(op.x,op.y,op.size)) return false; const k=op.x+','+op.y+','+op.size+','+(op.color||'erase'); if(strokeSeen && strokeSeen.has(k)) return false; if(strokeSeen) strokeSeen.add(k); layer.ops.push(op); if(strokeOps) strokeOps.push({layerId:layer.id, op}); return true; }
+function pushStrokeUndo(){ if(strokeOps && strokeOps.length){ pushUndo({type:'stroke', items:strokeOps}); } strokeOps=null; strokeSeen=null; }
+function addOp(op){ const layer=activeLayer(); if(!layer||!layer.visible) return false; if(!inBounds(op.x,op.y,op.size)) return false; if(!inRestrict(op.x,op.y,op.size)) return false; const k=op.x+','+op.y+','+op.size+','+(op.color||'erase'); if(strokeSeen && strokeSeen.has(k)) return false; if(strokeSeen) strokeSeen.add(k); layer.ops.push(op); if(strokeOps) strokeOps.push({layerId:layer.id, op}); return true; }
 
 function mirrorX(x,size){ // mirror across world x=0 axis
-  // mirror the block so that its left becomes mirrored
   const right = x + size;
   const mx = -right;
   return mx;
+}
+function mirrorY(y,size){
+  const bottom = y + size;
+  return -bottom;
+}
+function mirrorPointInZone(x,y,size,axis){
+  if(!mirrorZone) return null;
+  if(axis==='v'){
+    const cx = mirrorZone.x + mirrorZone.w/2;
+    // mirror x around cx
+    const rx = 2*cx - (x + size);
+    return {x:rx, y:y};
+  } else {
+    const cy = mirrorZone.y + mirrorZone.h/2;
+    const ry = 2*cy - (y + size);
+    return {x:x, y:ry};
+  }
+}
+function pointInMirrorZone(x,y,size){
+  if(!mirrorZone) return true;
+  return x >= mirrorZone.x && y >= mirrorZone.y && (x+size) <= (mirrorZone.x+mirrorZone.w) && (y+size) <= (mirrorZone.y+mirrorZone.h);
 }
 
 function paintCell(cell, erase, colorOverride){
   const col = erase ? null : (colorOverride || currentColor);
   addOp({x:cell.x,y:cell.y,size:cell.size,color:col});
-  if(mirror && (!erase || mirrorEraser)){ addOp({x:mirrorX(cell.x,cell.size), y:cell.y, size:cell.size, color:col}); }
+  if(mirror && (!erase || mirrorEraser) && (mirrorV || mirrorH) && pointInMirrorZone(cell.x,cell.y,cell.size)){
+    const pts = [{x:cell.x,y:cell.y}];
+    // vertical
+    if(mirrorV){
+      const base=[...pts];
+      for(const pt of base){
+        const p = mirrorZone ? mirrorPointInZone(pt.x,pt.y,cell.size,'v') : {x:mirrorX(pt.x,cell.size), y:pt.y};
+        if(p) pts.push(p);
+      }
+    }
+    // horizontal (mirror existing pts too for 4-way)
+    if(mirrorH){
+      const base=[...pts];
+      for(const pt of base){
+        const p = mirrorZone ? mirrorPointInZone(pt.x,pt.y,cell.size,'h') : {x:pt.x, y:mirrorY(pt.y,cell.size)};
+        if(p) pts.push(p);
+      }
+    }
+    const seen = new Set([cell.x+','+cell.y]);
+    for(const pt of pts){
+      const k=pt.x+','+pt.y;
+      if(seen.has(k)) continue;
+      seen.add(k);
+      addOp({x:pt.x,y:pt.y,size:cell.size,color:col});
+    }
+  }
 }
 
 function constrainPoint(a,b,tool,shift){
@@ -629,7 +1209,7 @@ function floodFill(start, colorOverride){
     const p=q.shift();
     const k=p.x+','+p.y;
     if(seen.has(k)) continue; seen.add(k);
-    if(!inBounds(p.x,p.y,step)) continue;
+    if(!inBounds(p.x,p.y,step) || !inRestrict(p.x,p.y,step)) continue;
     const cur = compositeColorAt(p.x,p.y,step);
     if(cur !== target) continue;
     addOp({x:p.x,y:p.y,size:step,color:replacement});
@@ -640,11 +1220,108 @@ function floodFill(start, colorOverride){
 }
 
 view.addEventListener('contextmenu', e=>e.preventDefault());
+function pickAtEvent(e, secondary){
+  const rect = view.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const px = Math.floor((e.clientX-rect.left)*dpr);
+  const py = Math.floor((e.clientY-rect.top)*dpr);
+  const data = ctx.getImageData(px,py,1,1).data;
+  const hex = rgbToHex(data[0],data[1],data[2]);
+  if(secondary){ secondaryColor=hex; color2Input.value=hex; updateColorDots(); }
+  else { setColor(hex); }
+  draw();
+}
+
 view.addEventListener('pointerdown', e=>{
-  view.setPointerCapture(e.pointerId);
-  if(e.button===1 || spaceDown){ panning=true; panStart={x:e.clientX,y:e.clientY,ox:offsetX,oy:offsetY}; view.style.cursor='grabbing'; return; }
+  activePointers.set(e.pointerId, {x:e.clientX, y:e.clientY, type:e.pointerType});
+  try{ view.setPointerCapture(e.pointerId); }catch(_){ }
+  if(activePointers.size === 2){
+    drawing=false; shapeStart=null; shapePreview=null; movingSelection=null; movedOpsPending=null; mirrorZoneDrag=null; panning=false; panStart=null;
+    const pts = Array.from(activePointers.values());
+    const dx = pts[1].x-pts[0].x, dy = pts[1].y-pts[0].y;
+    pinch = {dist: Math.hypot(dx,dy) || 1, midX:(pts[0].x+pts[1].x)/2, midY:(pts[0].y+pts[1].y)/2, startOffsetX:offsetX, startOffsetY:offsetY, startScale:scale};
+    view.style.cursor='grabbing';
+    return;
+  }
+  const bindAction = (e.button !== 0) ? getBindForButton(e.button) : null;
+  const doAction = (action)=>{
+    if(action==='pan'){ panning=true; panStart={x:e.clientX,y:e.clientY,ox:offsetX,oy:offsetY}; view.style.cursor='grabbing'; return true; }
+    if(action==='zoom_in'){ zoomAt(1.15, e.clientX, e.clientY); activePointers.delete(e.pointerId); return true; }
+    if(action==='zoom_out'){ zoomAt(1/1.15, e.clientX, e.clientY); activePointers.delete(e.pointerId); return true; }
+    if(action==='eyedropper'){ pickAtEvent(e, false); return true; }
+    if(action==='none'){ return true; }
+    return false; // secondary_draw or unknown -> fall through
+  };
+  if(e.button !== 0 && e.button !== 2){
+    if(doAction(bindAction || 'none')) return;
+  }
+  if(e.button===0 && (spaceDown || panMode)){ panning=true; panStart={x:e.clientX,y:e.clientY,ox:offsetX,oy:offsetY}; view.style.cursor='grabbing'; return; }
   const cell=getCellFromEvent(e);
-  if(tool==='fill'){ strokeOps=[]; strokeSeen=new Set(); floodFill(cell, (e.button===2 && tool!=='eraser') ? secondaryColor : null); pushStrokeUndo(); draw(); return; }
+  // drag/resize restrict frame while editing
+  if(restrictArea && restrictArea.editing && !spaceDown && e.button!==1){
+    if(e.button===0){
+      const wx = (e.clientX - view.getBoundingClientRect().left - offsetX) / scale;
+      const wy = (e.clientY - view.getBoundingClientRect().top - offsetY) / scale;
+      const handle = getRestrictHandle(wx, wy);
+      if(handle){
+        restrictDrag = {mode:'resize', handle, startX:wx, startY:wy, orig:{...restrictArea}};
+        return;
+      }
+      if(cell.x>=restrictArea.x && cell.y>=restrictArea.y && cell.x < restrictArea.x+restrictArea.w && cell.y < restrictArea.y+restrictArea.h){
+        restrictDrag = {mode:'move', start:cell, origX:restrictArea.x, origY:restrictArea.y};
+        return;
+      }
+    }
+    // while editing restrict area, block drawing
+    return;
+  }
+  // Button 2 binding (when not default secondary draw)
+  if(e.button===2 && bindAction && bindAction !== 'secondary_draw' && !e.altKey){
+    if(doAction(bindAction)) return;
+  }
+  // Alt+click eyedropper
+  if(e.altKey && (e.button===0 || e.button===2)){
+    const rect = view.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const px = Math.floor((e.clientX-rect.left)*dpr);
+    const py = Math.floor((e.clientY-rect.top)*dpr);
+    const data = ctx.getImageData(px,py,1,1).data;
+    const hex = rgbToHex(data[0],data[1],data[2]);
+    if(e.button===2){ secondaryColor=hex; color2Input.value=hex; updateColorDots(); }
+    else { setColor(hex); }
+    draw(); return;
+  }
+  // mirror zone drawing
+  if(mirrorZoneMode && e.button===0){
+    drawing=true; mirrorZoneDrag={start:cell, moved:false, prev:mirrorZone}; mirrorZone=null; draw(); return;
+  }
+  // RMB: pick or pen/eraser
+  if(e.button===2){
+    if(tool==='pick'){
+      const rect = view.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const px = Math.floor((e.clientX-rect.left)*dpr);
+      const py = Math.floor((e.clientY-rect.top)*dpr);
+      const data = ctx.getImageData(px,py,1,1).data;
+      const hex = rgbToHex(data[0],data[1],data[2]);
+      secondaryColor=hex; color2Input.value=hex; updateColorDots();
+      draw(); return;
+    }
+    drawing=true; strokeIsRmb=true; strokeOps=[]; strokeSeen=new Set();
+    paintCell(cell, rmbTool==='eraser', rmbTool==='pen' ? secondaryColor : null);
+    draw(); return;
+  }
+  if(tool==='pick'){
+    const rect = view.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const px = Math.floor((e.clientX-rect.left)*dpr);
+    const py = Math.floor((e.clientY-rect.top)*dpr);
+    const data = ctx.getImageData(px,py,1,1).data;
+    const hex = rgbToHex(data[0],data[1],data[2]);
+    setColor(hex); setTool('pen');
+    draw(); return;
+  }
+  if(tool==='fill'){ strokeOps=[]; strokeSeen=new Set(); floodFill(cell); pushStrokeUndo(); draw(); return; }
   if(tool==='select'){
     if(selection && (e.ctrlKey || e.metaKey)){
       // Ctrl+drag moves selected content
@@ -664,16 +1341,81 @@ view.addEventListener('pointerdown', e=>{
     drawing=true; shapeStart=cell; selection=null; movingSelection=null; movedOpsPending=null; draw(); return;
   }
   if(tool==='line'||tool==='rect'||tool==='circle'){ drawing=true; shapeStart=cell; shapePreview=[cell]; shapeUseSecondary=(e.button===2 && tool!=='eraser'); draw(); return; }
-  drawing=true; strokeOps=[]; strokeSeen=new Set();
-  const useSecondary = (e.button===2 && tool!=='eraser');
-  paintCell(cell, tool==='eraser', useSecondary ? secondaryColor : null);
+  drawing=true; strokeIsRmb=false; strokeOps=[]; strokeSeen=new Set();
+  paintCell(cell, tool==='eraser', null);
   draw();
 });
 view.addEventListener('pointermove', e=>{
+  if(activePointers.has(e.pointerId)) activePointers.set(e.pointerId, {x:e.clientX, y:e.clientY, type:e.pointerType});
+  if(pinch && activePointers.size >= 2){
+    const pts = Array.from(activePointers.values()).slice(0,2);
+    const dx = pts[1].x-pts[0].x, dy = pts[1].y-pts[0].y;
+    const dist = Math.hypot(dx,dy) || 1;
+    const midX = (pts[0].x+pts[1].x)/2;
+    const midY = (pts[0].y+pts[1].y)/2;
+    const rect = view.getBoundingClientRect();
+    const mx = midX - rect.left;
+    const my = midY - rect.top;
+    const startMx = pinch.midX - rect.left;
+    const startMy = pinch.midY - rect.top;
+    const worldX = (startMx - pinch.startOffsetX) / pinch.startScale;
+    const worldY = (startMy - pinch.startOffsetY) / pinch.startScale;
+    scale = Math.max(0.05, Math.min(64, pinch.startScale * (dist / pinch.dist)));
+    offsetX = mx - worldX * scale + (midX - pinch.midX);
+    offsetY = my - worldY * scale + (midY - pinch.midY);
+    clampView();
+    draw();
+    return;
+  }
   hoverCell=getCellFromEvent(e);
   if(panning && panStart){
     if (canvasFits()) { clampView(); draw(); return; }
     offsetX=panStart.ox+(e.clientX-panStart.x); offsetY=panStart.oy+(e.clientY-panStart.y); clampView(); draw(); return;
+  }
+  if(mirrorZoneDrag && drawing){
+    const b = hoverCell;
+    const a = mirrorZoneDrag.start;
+    mirrorZoneDrag.moved = true;
+    mirrorZone = {x:Math.min(a.x,b.x), y:Math.min(a.y,b.y), w:Math.abs(b.x-a.x)+a.size, h:Math.abs(b.y-a.y)+a.size};
+    draw(); return;
+  }
+  if(restrictDrag && restrictArea && restrictArea.editing){
+    if(restrictDrag.mode==='resize'){
+      const wx = (e.clientX - view.getBoundingClientRect().left - offsetX) / scale;
+      const wy = (e.clientY - view.getBoundingClientRect().top - offsetY) / scale;
+      let {x,y,w:rw,h:rh} = restrictDrag.orig;
+      const dx = wx - restrictDrag.startX;
+      const dy = wy - restrictDrag.startY;
+      const hdl = restrictDrag.handle;
+      if(hdl.includes('e')) rw = Math.max(1, restrictDrag.orig.w + dx);
+      if(hdl.includes('s')) rh = Math.max(1, restrictDrag.orig.h + dy);
+      if(hdl.includes('w')) { const nx = restrictDrag.orig.x + dx; rw = Math.max(1, restrictDrag.orig.x + restrictDrag.orig.w - nx); x = restrictDrag.orig.x + restrictDrag.orig.w - rw; }
+      if(hdl.includes('n')) { const ny = restrictDrag.orig.y + dy; rh = Math.max(1, restrictDrag.orig.y + restrictDrag.orig.h - ny); y = restrictDrag.orig.y + restrictDrag.orig.h - rh; }
+      restrictArea.x = Math.round(x); restrictArea.y = Math.round(y);
+      restrictArea.w = Math.max(1, Math.round(rw)); restrictArea.h = Math.max(1, Math.round(rh));
+      restrictW.value = restrictArea.w; restrictH.value = restrictArea.h;
+      restrictW2.value = restrictArea.w; restrictH2.value = restrictArea.h;
+      draw(); return;
+    } else {
+      const dx = hoverCell.x - restrictDrag.start.x;
+      const dy = hoverCell.y - restrictDrag.start.y;
+      restrictArea.x = restrictDrag.origX + dx;
+      restrictArea.y = restrictDrag.origY + dy;
+      draw(); return;
+    }
+  }
+  if(restrictArea && restrictArea.editing && !panning){
+    const wx = (e.clientX - view.getBoundingClientRect().left - offsetX) / scale;
+    const wy = (e.clientY - view.getBoundingClientRect().top - offsetY) / scale;
+    const handle = getRestrictHandle(wx, wy);
+    if(handle){
+      const cursors = {n:'ns-resize',s:'ns-resize',e:'ew-resize',w:'ew-resize',ne:'nesw-resize',sw:'nesw-resize',nw:'nwse-resize',se:'nwse-resize'};
+      view.style.cursor = cursors[handle] || 'default';
+    } else if(cell.x>=restrictArea.x && cell.y>=restrictArea.y && cell.x < restrictArea.x+restrictArea.w && cell.y < restrictArea.y+restrictArea.h){
+      view.style.cursor = 'move';
+    } else {
+      view.style.cursor = 'default';
+    }
   }
   if(drawing && movingSelection){
     const dx=hoverCell.x-movingSelection.start.x; const dy=hoverCell.y-movingSelection.start.y;
@@ -687,9 +1429,10 @@ view.addEventListener('pointermove', e=>{
   if(drawing && tool==='select' && shapeStart){
     const b=hoverCell; selection={x:Math.min(shapeStart.x,b.x), y:Math.min(shapeStart.y,b.y), w:Math.abs(b.x-shapeStart.x)+shapeStart.size, h:Math.abs(b.y-shapeStart.y)+shapeStart.size}; draw(); return;
   }
-  if(drawing && (tool==='pen'||tool==='eraser')) {
-    const useSecondary = ((e.buttons&2) && tool!=='eraser');
-    paintCell(hoverCell, tool==='eraser', useSecondary ? secondaryColor : null);
+  if(drawing && strokeIsRmb){
+    paintCell(hoverCell, rmbTool==='eraser', rmbTool==='pen' ? secondaryColor : null);
+  } else if(drawing && (tool==='pen'||tool==='eraser')) {
+    paintCell(hoverCell, tool==='eraser', null);
   }
   draw();
 });
@@ -715,9 +1458,39 @@ function trimSelectionToContent(sel){
   return {x:minX,y:minY,w:maxX-minX,h:maxY-minY};
 }
 
-function stopPointer(){
+function stopPointer(e){
+  if(e && e.pointerId !== undefined) activePointers.delete(e.pointerId);
+  if(pinch){
+    if(activePointers.size < 2){
+      pinch = null;
+      panning = false; panStart = null;
+      if(activePointers.size === 1){
+        // keep remaining finger as pan anchor to avoid jump-draw
+        const rem = Array.from(activePointers.values())[0];
+        panning = true; panStart = {x:rem.x, y:rem.y, ox:offsetX, oy:offsetY};
+        view.style.cursor='grabbing';
+        draw();
+        return;
+      }
+      drawing=false; view.style.cursor = (panMode ? 'grab' : ((restrictArea && restrictArea.editing) ? 'default' : 'crosshair')); draw();
+      return;
+    }
+    return;
+  }
   if(drawing && (tool==='line'||tool==='rect'||tool==='circle') && shapePreview){ strokeOps=[]; strokeSeen=new Set(); commitShape(shapePreview); pushStrokeUndo(); shapePreview=null; shapeStart=null; shapeUseSecondary=false; }
   if(drawing && (tool==='pen'||tool==='eraser')){ pushStrokeUndo(); }
+  if(drawing && mirrorZoneDrag){
+    if(!mirrorZoneDrag.moved){
+      mirrorZone = mirrorZoneDrag.prev || null;
+    } else if(mirrorZone && restrictArea && restrictArea.active){
+      const x1=Math.max(mirrorZone.x, restrictArea.x);
+      const y1=Math.max(mirrorZone.y, restrictArea.y);
+      const x2=Math.min(mirrorZone.x+mirrorZone.w, restrictArea.x+restrictArea.w);
+      const y2=Math.min(mirrorZone.y+mirrorZone.h, restrictArea.y+restrictArea.h);
+      mirrorZone = (x2>x1 && y2>y1) ? {x:x1,y:y1,w:x2-x1,h:y2-y1} : null;
+    }
+    mirrorZoneDrag=null; mirrorZoneMode=false; mirrorZoneBtn.classList.remove('active');
+  }
   if(drawing && tool==='select'){
     if(movingSelection && selection){
       // finalize move
@@ -736,24 +1509,64 @@ function stopPointer(){
     }
     shapeStart=null; movingSelection=null;
   }
-  drawing=false; panning=false; panStart=null; view.style.cursor='crosshair'; draw();
+  drawing=false; panning=false; panStart=null; restrictDrag=null; strokeIsRmb=false; view.style.cursor = (restrictArea && restrictArea.editing) ? 'default' : (panMode ? 'grab' : 'crosshair'); draw();
 }
 view.addEventListener('pointerup', stopPointer); view.addEventListener('pointercancel', stopPointer);
 view.addEventListener('pointerleave', ()=>{ hoverCell=null; if(!drawing && !panning) draw(); });
 
-view.addEventListener('wheel', e=>{
-  e.preventDefault(); const rect=view.getBoundingClientRect(); const mx=e.clientX-rect.left,my=e.clientY-rect.top;
-  const wx=(mx-offsetX)/scale, wy=(my-offsetY)/scale; const factor=e.deltaY<0?1.15:1/1.15;
-  const minScale=rect.height/(9728*2);
-  const newScale=Math.min(512, Math.max(minScale, scale*factor)); if(newScale===scale) return;
+function zoomAt(factor, clientX, clientY){
+  const rect=view.getBoundingClientRect();
+  const mx=clientX-rect.left, my=clientY-rect.top;
+  const wx=(mx-offsetX)/scale, wy=(my-offsetY)/scale;
+  const b = activeBounds();
+  const minScale=rect.height/(b.h*(9728/8192));
+  const newScale=Math.min(512, Math.max(minScale, scale*factor));
+  if(newScale===scale) return;
   scale=newScale; offsetX=mx-wx*scale; offsetY=my-wy*scale; clampView(); draw();
+}
+view.addEventListener('wheel', e=>{
+  e.preventDefault(); zoomAt(e.deltaY<0?1.15:1/1.15, e.clientX, e.clientY);
 },{passive:false});
 
 function undo(){ const action=undoStack.pop(); if(!action) return;
-  if(action.type==='stroke'){ for(let i=action.items.length-1;i>=0;i--){ const {layerId,op}=action.items[i]; const l=layers.find(x=>x.id===layerId); if(!l) continue; for(let j=l.ops.length-1;j>=0;j--){ if(l.ops[j]===op){ l.ops.splice(j,1); break; } } } }
-  else if(action.type==='clear'){ const l=layers.find(x=>x.id===action.layerId); if(l) l.ops=action.prevOps; }
-  else if(action.type==='deleteLayer'){ layers.splice(action.index,0,action.layer); activeLayerId=action.layer.id; renderLayers(); }
-  else if(action.type==='clearAll'){ layers = action.prev; activeLayerId = layers.find(l=>l.id===activeLayerId)?.id || layers[0].id; renderLayers(); }
+  if(action.type==='stroke'){
+    for(let i=action.items.length-1;i>=0;i--){ const {layerId,op}=action.items[i]; const l=layers.find(x=>x.id===layerId); if(!l) continue; for(let j=l.ops.length-1;j>=0;j--){ if(l.ops[j]===op){ l.ops.splice(j,1); break; } } }
+    redoStack.push(action);
+  }
+  else if(action.type==='clear'){
+    const l=layers.find(x=>x.id===action.layerId); if(l){ const redoPrev = l.ops.slice(); l.ops=action.prevOps; redoStack.push({type:'clear', layerId:action.layerId, prevOps:redoPrev}); }
+  }
+  else if(action.type==='deleteLayer'){
+    layers.splice(action.index,0,action.layer); activeLayerId=action.layer.id; renderLayers();
+    redoStack.push(action);
+  }
+  else if(action.type==='clearAll'){
+    const redoPrev = JSON.parse(JSON.stringify(layers));
+    layers = action.prev; activeLayerId = layers.find(l=>l.id===activeLayerId)?.id || layers[0].id; renderLayers();
+    redoStack.push({type:'clearAll', prev: redoPrev});
+  }
+  draw();
+}
+function redo(){
+  const action=redoStack.pop(); if(!action) return;
+  if(action.type==='stroke'){
+    for(const {layerId, op} of action.items){ const l=layers.find(x=>x.id===layerId); if(!l) continue; l.ops.push(op); }
+    undoStack.push(action);
+  }
+  else if(action.type==='clear'){
+    const l=layers.find(x=>x.id===action.layerId); if(l){ const undoPrev = l.ops.slice(); l.ops=action.prevOps; undoStack.push({type:'clear', layerId:action.layerId, prevOps:undoPrev}); }
+  }
+  else if(action.type==='deleteLayer'){
+    const idx = layers.findIndex(x=>x.id===action.layer.id);
+    if(idx>=0){ const [removed]=layers.splice(idx,1); undoStack.push({type:'deleteLayer', layer:removed, index:idx}); activeLayerId=layers[Math.max(0,idx-1)].id; renderLayers(); }
+  }
+  else if(action.type==='clearAll'){
+    const undoPrev = JSON.parse(JSON.stringify(layers));
+    for(const l of layers) l.ops=[];
+    selection=null;
+    undoStack.push({type:'clearAll', prev: undoPrev});
+  }
+  if(undoStack.length>MAX_UNDO) undoStack.shift();
   draw();
 }
 
@@ -761,18 +1574,39 @@ function undo(){ const action=undoStack.pop(); if(!action) return;
 window.addEventListener('keydown', e=>{
   if(e.code==='Space'){ spaceDown=true; if(!drawing) view.style.cursor='grab'; }
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); }
+  if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==='y' || (e.shiftKey && e.key.toLowerCase()==='z'))){ e.preventDefault(); redo(); }
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='d'){ e.preventDefault(); selection=null; draw(); }
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='a'){ 
     e.preventDefault(); 
     const b=getBounds(); 
-    if(b){ selection={x:b.minX,y:b.minY,w:b.width,h:b.height}; draw(); }
+    if(b){ selection={x:b.minX,y:b.minY,w:b.width,h:b.height}; setTool('select'); draw(); }
   }
   if(e.key==='Escape'){
     if(movedOpsPending){ const l=activeLayer(); if(l) l.ops = movedOpsPending.prevOps; movedOpsPending=null; }
     selection=null; shapePreview=null; movingSelection=null; drawing=false; draw();
   }
+  const tag = ((e.target && e.target.tagName) || '').toLowerCase();
+  const typing = tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable);
+  if(!typing && settingsModal.style.display!=='flex'){
+    const kb = getBindForKey(e.code);
+    if(kb && !e.ctrlKey && !e.metaKey && !e.altKey){
+      if(kb==='zoom_in'){ e.preventDefault(); const r=view.getBoundingClientRect(); zoomAt(1.15, r.left+r.width/2, r.top+r.height/2); }
+      else if(kb==='zoom_out'){ e.preventDefault(); const r=view.getBoundingClientRect(); zoomAt(1/1.15, r.left+r.width/2, r.top+r.height/2); }
+      else if(kb==='pan'){ spaceDown=true; if(!drawing) view.style.cursor='grab'; }
+      else if(kb==='eyedropper'){ setTool('pick'); }
+    }
+    if(!kb){
+      if(e.key === '+' || e.key === '='){ e.preventDefault(); const r=view.getBoundingClientRect(); zoomAt(1.15, r.left+r.width/2, r.top+r.height/2); }
+      if(e.key === '-' || e.key === '_'){ e.preventDefault(); const r=view.getBoundingClientRect(); zoomAt(1/1.15, r.left+r.width/2, r.top+r.height/2); }
+    }
+  }
 });
-window.addEventListener('keyup', e=>{ if(e.code==='Space'){ spaceDown=false; if(!panning) view.style.cursor='crosshair'; } });
+window.addEventListener('keyup', e=>{
+  const kb = getBindForKey(e.code);
+  if(e.code==='Space' || kb==='pan'){ spaceDown=false; if(!panning) view.style.cursor = panMode ? 'grab' : 'crosshair'; }
+});
+window.addEventListener('contextmenu', (e)=>{ e.preventDefault(); }); // disable browser context menu
+window.addEventListener('auxclick', (e)=>{ e.preventDefault(); });
 
 // Fix delete selection properly
 window.addEventListener('keydown', e=>{
@@ -781,38 +1615,134 @@ window.addEventListener('keydown', e=>{
     const l=activeLayer(); if(!l) return;
     const prev=l.ops.slice();
     l.ops = l.ops.filter(op => !(op.x>=selection.x && op.y>=selection.y && (op.x+op.size)<=selection.x+selection.w && (op.y+op.size)<=selection.y+selection.h));
-    if(l.ops.length !== prev.length){ undoStack.push({type:'clear', layerId:l.id, prevOps:prev}); draw(); }
+    if(l.ops.length !== prev.length){ pushUndo({type:'clear', layerId:l.id, prevOps:prev}); draw(); }
   }
 }, {capture:true});
 
-function setTool(t){ tool=t; for(const [k,btn] of Object.entries(toolBtns)) btn.classList.toggle('active', k===t); view.style.cursor = 'crosshair'; updatePaletteSelection(); }
-Object.entries(toolBtns).forEach(([k,btn])=>btn.addEventListener('click',()=>setTool(k)));
+function setTool(t){ tool=t; for(const [k,btn] of Object.entries(toolBtns)) btn.classList.toggle('active', k===t); view.style.cursor = panMode ? 'grab' : 'crosshair'; updatePaletteSelection(); }
+Object.entries(toolBtns).forEach(([k,btn])=>{
+  btn.addEventListener('click',()=>setTool(k));
+  btn.addEventListener('contextmenu',(e)=>{
+    e.preventDefault();
+    if(k==='pen' || k==='eraser'){ rmbTool = k; updateRmbToolUi(); }
+  });
+});
+function updateRmbToolUi(){
+  // subtle indicator: underline RMB tool on pen/eraser buttons
+  if(toolBtns.pen) toolBtns.pen.style.boxShadow = (rmbTool==='pen') ? 'inset 0 -2px 0 #ffb86b' : '';
+  if(toolBtns.eraser) toolBtns.eraser.style.boxShadow = (rmbTool==='eraser') ? 'inset 0 -2px 0 #ffb86b' : '';
+}
+updateRmbToolUi();
 gridToggle.addEventListener('click', ()=>{ showGrid=!showGrid; gridToggle.classList.toggle('active', showGrid); draw(); });
+panToggle.addEventListener('click', ()=>{ panMode=!panMode; panToggle.classList.toggle('active', panMode); view.style.cursor = panMode ? 'grab' : 'crosshair'; });
 mirrorToggle.addEventListener('click', ()=>{ mirror=!mirror; mirrorToggle.classList.toggle('active', mirror); draw(); });
+mirrorEraserInput.addEventListener('change', ()=>{ mirrorEraser = mirrorEraserInput.checked; });
+mirrorMenuBtn.addEventListener('click', (e)=>{
+  e.preventDefault();
+  e.stopPropagation();
+  mirrorMenu.style.display = (mirrorMenu.style.display === 'block') ? 'none' : 'block';
+});
+document.addEventListener('click', (e)=>{
+  if(mirrorMenu.style.display === 'block' && !mirrorMenu.contains(e.target) && !mirrorMenuBtn.contains(e.target)){
+    mirrorMenu.style.display='none';
+  }
+});
+mirrorVInput.addEventListener('change', ()=>{ mirrorV = mirrorVInput.checked; draw(); });
+mirrorHInput.addEventListener('change', ()=>{ mirrorH = mirrorHInput.checked; draw(); });
+mirrorZoneBtn.addEventListener('click', ()=>{
+  mirrorZoneMode = !mirrorZoneMode;
+  mirrorZoneBtn.classList.toggle('active', mirrorZoneMode);
+  mirrorMenu.style.display='none';
+});
+mirrorZoneClearBtn.addEventListener('click', ()=>{
+  mirrorZone=null; mirrorZoneMode=false; mirrorZoneBtn.classList.remove('active'); mirrorMenu.style.display='none'; draw();
+});
+
+restrictBtn.addEventListener('click', ()=>{
+  if(restrictArea && restrictArea.active && !restrictArea.editing){
+    // toggle off
+    restrictArea=null; restrictBtn.classList.remove('active'); restrictPanel.style.display='none'; restrictOverlay.style.display='none'; clampView(); draw(); return;
+  }
+  if(restrictPanel.style.display==='none' || (restrictArea && restrictArea.active)){
+    restrictPanel.style.display='block';
+    restrictOverlay.style.display='block';
+    restrictBtn.classList.add('active');
+    const wv = Math.max(1, Math.min(MAX_SIZE, Number(restrictW.value)||1024));
+    const hv = Math.max(1, Math.min(MAX_SIZE, Number(restrictH.value)||1024));
+    if(!restrictArea) restrictArea = {x: -wv/2, y: -hv/2, w: wv, h: hv, active:false, editing:true};
+    else { restrictArea.editing=true; restrictArea.active=false; restrictW.value = restrictArea.w; restrictH.value = restrictArea.h; }
+    restrictW.value = restrictArea.w; restrictH.value = restrictArea.h;
+    restrictW2.value = restrictArea.w; restrictH2.value = restrictArea.h;
+    view.style.cursor = 'default';
+    draw();
+  } else {
+    restrictPanel.style.display='none';
+    restrictOverlay.style.display='none';
+    if(!(restrictArea && restrictArea.active)) { restrictArea=null; restrictBtn.classList.remove('active'); }
+    else { restrictArea.editing=false; }
+    view.style.cursor = 'crosshair';
+    draw();
+  }
+});
+function syncRestrictInputs(src){
+  if(!restrictArea) return;
+  const wEl = src==='overlay' ? restrictW2 : restrictW;
+  const hEl = src==='overlay' ? restrictH2 : restrictH;
+  const wv = Math.max(1, Math.min(MAX_SIZE, Math.round(Number(wEl.value)||restrictArea.w)));
+  const hv = Math.max(1, Math.min(MAX_SIZE, Math.round(Number(hEl.value)||restrictArea.h)));
+  restrictW.value = wv; restrictH.value = hv;
+  restrictW2.value = wv; restrictH2.value = hv;
+  const cx = restrictArea.x + restrictArea.w/2;
+  const cy = restrictArea.y + restrictArea.h/2;
+  restrictArea.w=wv; restrictArea.h=hv; restrictArea.x=cx-wv/2; restrictArea.y=cy-hv/2;
+  restrictArea.editing=true;
+  draw();
+}
+restrictW.addEventListener('input', ()=>syncRestrictInputs('side'));
+restrictH.addEventListener('input', ()=>syncRestrictInputs('side'));
+restrictW2.addEventListener('input', ()=>syncRestrictInputs('overlay'));
+restrictH2.addEventListener('input', ()=>syncRestrictInputs('overlay'));
+restrictApplyBtn.addEventListener('click', ()=>syncRestrictInputs('side'));
+restrictOkBtn.addEventListener('click', ()=>{
+  if(!restrictArea) return;
+  restrictApplyBtn.click();
+  restrictArea.active=true; restrictArea.editing=false;
+  restrictPanel.style.display='none';
+  restrictOverlay.style.display='none';
+  restrictBtn.classList.add('active');
+  view.style.cursor='crosshair';
+  clampView(); draw();
+});
+restrictCancelBtn.addEventListener('click', ()=>{
+  restrictArea=null; restrictPanel.style.display='none'; restrictOverlay.style.display='none'; restrictBtn.classList.remove('active'); view.style.cursor='crosshair'; clampView(); draw();
+});
+restrictOkBtn2.addEventListener('click', ()=>restrictOkBtn.click());
+restrictCancelBtn2.addEventListener('click', ()=>restrictCancelBtn.click());
 mirrorEraserInput.addEventListener('change', ()=>{ mirrorEraser = mirrorEraserInput.checked; });
 
 
 colorInput.addEventListener('input', e=>setColor(e.target.value));
 color2Input.addEventListener('input', e=>{ secondaryColor = e.target.value; });
 undoBtn.addEventListener('click', undo);
+redoBtn.addEventListener('click', redo);
 clearAllBtn.addEventListener('click', ()=>{
   if(!layers.some(l=>l.ops.length)) return;
-  undoStack.push({type:'clearAll', prev: JSON.parse(JSON.stringify(layers))});
+  pushUndo({type:'clearAll', prev: JSON.parse(JSON.stringify(layers))});
   for(const l of layers) l.ops=[];
   selection=null; draw();
 });
 addLayerBtn.addEventListener('click', ()=>{ const l={id:nextLayerId++, name:'Layer '+(nextLayerId-1), visible:true, ops:[]}; layers.push(l); activeLayerId=l.id; renderLayers(); draw(); });
-delLayerBtn.addEventListener('click', ()=>{ if(layers.length<=1) return alert('Keep at least one layer.'); const idx=layers.findIndex(l=>l.id===activeLayerId); if(idx<0) return; const [removed]=layers.splice(idx,1); undoStack.push({type:'deleteLayer', layer:removed, index:idx}); activeLayerId=layers[Math.max(0,idx-1)].id; renderLayers(); draw(); });
+delLayerBtn.addEventListener('click', ()=>{ if(layers.length<=1) return alert('Keep at least one layer.'); const idx=layers.findIndex(l=>l.id===activeLayerId); if(idx<0) return; const [removed]=layers.splice(idx,1); pushUndo({type:'deleteLayer', layer:removed, index:idx}); activeLayerId=layers[Math.max(0,idx-1)].id; renderLayers(); draw(); });
 renameLayerBtn.addEventListener('click', ()=>{ const l=activeLayer(); if(!l) return; const name=prompt('Layer name:', l.name); if(name){ l.name=name; renderLayers(); }});
 upLayerBtn.addEventListener('click', ()=>{ const i=layers.findIndex(l=>l.id===activeLayerId); if(i<layers.length-1){ [layers[i],layers[i+1]]=[layers[i+1],layers[i]]; renderLayers(); draw(); }});
 downLayerBtn.addEventListener('click', ()=>{ const i=layers.findIndex(l=>l.id===activeLayerId); if(i>0){ [layers[i-1],layers[i]]=[layers[i],layers[i-1]]; renderLayers(); draw(); }});
-clearLayerBtn.addEventListener('click', ()=>{ const l=activeLayer(); if(!l||!l.ops.length) return; undoStack.push({type:'clear', layerId:l.id, prevOps:l.ops.slice()}); l.ops=[]; draw(); });
+clearLayerBtn.addEventListener('click', ()=>{ const l=activeLayer(); if(!l||!l.ops.length) return; pushUndo({type:'clear', layerId:l.id, prevOps:l.ops.slice()}); l.ops=[]; draw(); });
 
 addColorBtn.addEventListener('click', ()=>{ const c=(currentColor||'#000000').toLowerCase(); if(!palette.includes(c)) palette.push(c); buildPalette(); setColor(c); });
 exportPaletteBtn.addEventListener('click', ()=>{ const blob=new Blob([JSON.stringify({palette},null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='palette.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href); });
 importPaletteInput.addEventListener('change', async (e)=>{ const file=e.target.files&&e.target.files[0]; if(!file) return; try{ const data=JSON.parse(await file.text()); const arr=Array.isArray(data)?data:data.palette; const cleaned=arr.filter(v=>typeof v==='string'&&/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)); if(cleaned.length){ palette=cleaned.map(v=>v.toLowerCase()); buildPalette(); } }catch(err){ alert('Could not import palette: '+err.message);} importPaletteInput.value=''; });
-copyPaletteBtn.addEventListener('click', async ()=>{ const txt = JSON.stringify(palette); paletteJson.value = txt; try{ await navigator.clipboard.writeText(txt); status.textContent='Palette JSON copied'; }catch(e){ paletteJson.select(); document.execCommand('copy'); status.textContent='Palette JSON copied'; } });
-applyPaletteBtn.addEventListener('click', ()=>{ try{ const data=JSON.parse(paletteJson.value); const arr=Array.isArray(data)?data:data.palette; if(!Array.isArray(arr)) throw new Error('Invalid palette'); const cleaned=arr.filter(v=>typeof v==='string'&&/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)); if(!cleaned.length) throw new Error('No valid colors found'); palette=cleaned.map(v=>v.toLowerCase()); buildPalette(); status.textContent='Palette applied'; }catch(err){ alert('Could not apply palette: '+err.message); } });
+copyPaletteBtn.addEventListener('click', async ()=>{ const txt = JSON.stringify(palette); paletteJson.value = txt; try{ await navigator.clipboard.writeText(txt); status.textContent=(lang==='ru'?'Копирован JSON палитры.':'Palette JSON copied.'); }catch(e){ paletteJson.select(); document.execCommand('copy'); status.textContent=(lang==='ru'?'Копирован JSON палитры.':'Palette JSON copied.'); } });
+applyPaletteBtn.addEventListener('click', ()=>{ try{ const data=JSON.parse(paletteJson.value); const arr=Array.isArray(data)?data:data.palette; if(!Array.isArray(arr)) throw new Error('Invalid palette'); const cleaned=arr.filter(v=>typeof v==='string'&&/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)); if(!cleaned.length) throw new Error('No valid colors found'); palette=cleaned.map(v=>v.toLowerCase()); buildPalette(); status.textContent=(lang==='ru'?'Палитра применена.':'Palette applied.'); }catch(err){ alert((lang==='ru'?'Не удалось применить палитру: ':'Could not apply palette: ')+err.message); } });
 
 function getBounds(){ let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity, any=false; for(const layer of layers){ if(!layer.visible) continue; for(const op of layer.ops){ if(op.color===null) continue; any=true; minX=Math.min(minX,op.x); minY=Math.min(minY,op.y); maxX=Math.max(maxX,op.x+op.size); maxY=Math.max(maxY,op.y+op.size); } } if(!any) return null; return {minX,minY,maxX,maxY,width:maxX-minX,height:maxY-minY}; }
 
@@ -823,19 +1753,79 @@ saveBtn.addEventListener('click', async ()=>{
   if(fmt==='image/jpeg'){ octx.fillStyle='#ffffff'; octx.fillRect(0,0,out.width,out.height); }
   for(const layer of layers){ if(!layer.visible) continue; for(const op of layer.ops){ if(op.color===null){ octx.clearRect(op.x-b.minX, op.y-b.minY, op.size, op.size); } else { octx.fillStyle=op.color; octx.fillRect(op.x-b.minX, op.y-b.minY, op.size, op.size); } } }
   const blob = await new Promise(resolve => out.toBlob(resolve, fmt, fmt==='image/jpeg'?0.92:undefined));
-  if(!blob){ status.textContent='Save failed (canvas too large?)'; alert('Save failed. The image may be too large for this browser.'); return; }
+  if(!blob){ status.textContent=(lang==='ru'?'Ошибка сохранения (слишком большой холст?)':'Save failed (canvas too large?)'); alert(lang==='ru'?'Не удалось сохранить. Изображение может быть слишком большим для этого браузера.':'Save failed. The image may be too large for this browser.'); return; }
   if (window.showSaveFilePicker) {
     try { const handle = await window.showSaveFilePicker({ suggestedName:name, types:[{description:ext.toUpperCase()+' image', accept:{[fmt]:['.'+ext]}}] }); const writable = await handle.createWritable(); await writable.write(blob); await writable.close(); status.textContent=`Saved ${b.width}x${b.height} ${ext.toUpperCase()}`; return; } catch(err){ if(err && err.name==='AbortError') return; }
   }
   const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000); status.textContent=`Saved ${b.width}x${b.height} ${ext.toUpperCase()}`;
 });
 
-saveProjectBtn.addEventListener('click', ()=>{ const data={version:2,layers,activeLayerId,nextLayerId,palette,scale,offsetX,offsetY}; const blob=new Blob([JSON.stringify(data)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='pixelgrid-project.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href); });
-loadProjectInput.addEventListener('change', async (e)=>{ const file=e.target.files&&e.target.files[0]; if(!file) return; try{ const data=JSON.parse(await file.text()); if(!Array.isArray(data.layers)) throw new Error('Invalid project'); layers=data.layers; activeLayerId=data.activeLayerId||layers[0].id; nextLayerId=data.nextLayerId||(Math.max(...layers.map(l=>l.id))+1); if(Array.isArray(data.palette)) palette=data.palette; if(typeof data.scale==='number') scale=data.scale; if(typeof data.offsetX==='number') offsetX=data.offsetX; if(typeof data.offsetY==='number') offsetY=data.offsetY; undoStack=[]; buildPalette(); renderLayers(); draw(); }catch(err){ alert('Could not load project: '+err.message);} loadProjectInput.value=''; });
+saveProjectBtn.addEventListener('click', ()=>{ const data={version:2,layers,activeLayerId,nextLayerId,palette,scale,offsetX,offsetY,restrictArea}; const blob=new Blob([JSON.stringify(data)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='pixelgrid-project.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href); });
+loadProjectInput.addEventListener('change', async (e)=>{ const file=e.target.files&&e.target.files[0]; if(!file) return; try{ const data=JSON.parse(await file.text()); if(!Array.isArray(data.layers)) throw new Error('Invalid project'); layers=data.layers; activeLayerId=data.activeLayerId||layers[0].id; nextLayerId=data.nextLayerId||(Math.max(...layers.map(l=>l.id))+1); if(Array.isArray(data.palette)) palette=data.palette; if(typeof data.scale==='number') scale=data.scale; if(typeof data.offsetX==='number') offsetX=data.offsetX; if(typeof data.offsetY==='number') offsetY=data.offsetY;if(data.restrictArea && typeof data.restrictArea.w==='number'){ restrictArea = {x:data.restrictArea.x||0,y:data.restrictArea.y||0,w:data.restrictArea.w,h:data.restrictArea.h,active:!!data.restrictArea.active,editing:false}; restrictBtn.classList.toggle('active', !!restrictArea.active); restrictW.value=restrictArea.w; restrictH.value=restrictArea.h; } else { restrictArea=null; restrictBtn.classList.remove('active'); restrictPanel.style.display='none'; }
+undoStack=[]; buildPalette(); renderLayers(); draw(); }catch(err){ alert((lang==='ru'?'Не удалось загрузить проект: ':'Could not load project: ')+err.message);} loadProjectInput.value=''; });
 
 function center(){ const rect=view.getBoundingClientRect(); offsetX=rect.width/2; offsetY=rect.height/2; }
+
+swapColorsBtn.addEventListener('click', ()=>{
+  const tmp = currentColor;
+  setColor(secondaryColor);
+  secondaryColor = tmp;
+  color2Input.value = secondaryColor;
+  updateColorDots();
+  draw();
+});
+function openSettings(){ settingsModal.style.display='flex'; captureAction=null; renderBindList(); }
+function closeSettings(){ settingsModal.style.display='none'; captureAction=null; renderBindList(); }
+settingsBtn.addEventListener('click', openSettings);
+settingsCloseBtn.addEventListener('click', closeSettings);
+settingsModal.addEventListener('click', (e)=>{ if(e.target===settingsModal) closeSettings(); });
+
+function captureBindFromButton(btn){
+  btn = String(btn);
+  for(const [k, act] of Object.entries(buttonBinds)){ if(act === captureAction) delete buttonBinds[k]; }
+  for(const [k, act] of Object.entries(keyBinds)){ if(act === captureAction) delete keyBinds[k]; }
+  buttonBinds[btn] = captureAction;
+  saveBinds(); saveKeyBinds();
+  captureAction = null;
+  renderBindList();
+}
+window.addEventListener('pointerdown', (e)=>{
+  if(!captureAction || settingsModal.style.display!=='flex') return;
+  if(e.button === 0) return; // don't capture left click
+  e.preventDefault(); e.stopPropagation();
+  captureBindFromButton(e.button);
+}, true);
+window.addEventListener('mousedown', (e)=>{
+  if(!captureAction || settingsModal.style.display!=='flex') return;
+  if(e.button === 0) return;
+  e.preventDefault(); e.stopPropagation();
+  captureBindFromButton(e.button);
+}, true);
+
+window.addEventListener('keydown', (e)=>{
+  if(!captureAction || settingsModal.style.display!=='flex') return;
+  if(e.key === 'Escape'){ captureAction = null; renderBindList(); return; }
+  e.preventDefault(); e.stopPropagation();
+  const code = e.code || e.key;
+  for(const [k, act] of Object.entries(buttonBinds)){ if(act === captureAction) delete buttonBinds[k]; }
+  for(const [k, act] of Object.entries(keyBinds)){ if(act === captureAction) delete keyBinds[k]; }
+  keyBinds[code] = captureAction;
+  saveBinds(); saveKeyBinds();
+  captureAction = null;
+  renderBindList();
+}, true);
+
+bindResetBtn.addEventListener('click', ()=>{
+  buttonBinds = { ...DEFAULT_BINDS };
+  keyBinds = { ...DEFAULT_KEY_BINDS };
+  saveBinds(); saveKeyBinds();
+  captureAction = null;
+  renderBindList();
+});
+langBtn.addEventListener('click', ()=>{ lang = (lang==='en') ? 'ru' : 'en'; localStorage.setItem('pixelgrid_lang', lang); applyLang(); });
+
 buildPalette(); renderLayers(); syncWheelFromColor(currentColor); window.addEventListener('resize', resize);
-requestAnimationFrame(()=>{ resize(); center(); clampView(); draw(); });
+requestAnimationFrame(()=>{ resize(); center(); clampView(); updateColorDots(); applyLang(); draw(); });
 </script>
 </body>
 </html>
