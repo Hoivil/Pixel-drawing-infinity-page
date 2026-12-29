@@ -288,6 +288,74 @@ function draw(){
 
   const al=activeLayer();
   status.textContent = `x:${hoverCell?hoverCell.x:'-'} y:${hoverCell?hoverCell.y:'-'}\ncell: ${step} wu (${Math.round(screenStep)}px) | tool: ${tool}${mirror?' + mirror':''} | layer: ${al?al.name:'-'}`;
+
+  // dimension callout (schematic style) for visible width
+  const visW = Math.round(w / scale);
+  const visH = Math.round(h / scale);
+  const yLine = h - 18;
+  const x1 = 18;
+  const x2 = w - 18;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+  ctx.fillStyle = 'rgba(0,0,0,0.85)';
+  ctx.lineWidth = 1;
+  // end ticks
+  ctx.beginPath();
+  ctx.moveTo(x1, yLine - 6); ctx.lineTo(x1, yLine + 6);
+  ctx.moveTo(x2, yLine - 6); ctx.lineTo(x2, yLine + 6);
+  ctx.stroke();
+  // arrows/line
+  ctx.beginPath();
+  ctx.moveTo(x1, yLine); ctx.lineTo(x2, yLine);
+  ctx.stroke();
+  // arrow heads
+  const ah = 5;
+  ctx.beginPath();
+  ctx.moveTo(x1, yLine); ctx.lineTo(x1+ah*1.8, yLine-ah); ctx.lineTo(x1+ah*1.8, yLine+ah); ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x2, yLine); ctx.lineTo(x2-ah*1.8, yLine-ah); ctx.lineTo(x2-ah*1.8, yLine+ah); ctx.closePath(); ctx.fill();
+  // label
+  const label = `${visW} wu`;
+  ctx.font = '12px sans-serif';
+  const tw = ctx.measureText(label).width;
+  const lx = (w - tw) / 2;
+  ctx.clearRect(lx - 6, yLine - 8, tw + 12, 16);
+  ctx.fillStyle = 'rgba(230,230,230,0.9)';
+  ctx.fillRect(lx - 6, yLine - 8, tw + 12, 16);
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+  ctx.strokeRect(lx - 6, yLine - 8, tw + 12, 16);
+  ctx.fillStyle = '#111';
+  ctx.fillText(label, lx, yLine + 4);
+
+  // vertical dimension on left for height
+  const xLine = 18;
+  const yTop = 18;
+  const yBot = h - 36;
+  ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+  ctx.fillStyle = 'rgba(0,0,0,0.85)';
+  ctx.beginPath();
+  ctx.moveTo(xLine - 6, yTop); ctx.lineTo(xLine + 6, yTop);
+  ctx.moveTo(xLine - 6, yBot); ctx.lineTo(xLine + 6, yBot);
+  ctx.moveTo(xLine, yTop); ctx.lineTo(xLine, yBot);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(xLine, yTop); ctx.lineTo(xLine-ah, yTop+ah*1.8); ctx.lineTo(xLine+ah, yTop+ah*1.8); ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(xLine, yBot); ctx.lineTo(xLine-ah, yBot-ah*1.8); ctx.lineTo(xLine+ah, yBot-ah*1.8); ctx.closePath(); ctx.fill();
+  const labelH = `${visH} wu`;
+  ctx.save();
+  ctx.translate(xLine + 14, (yTop + yBot) / 2);
+  ctx.rotate(-Math.PI/2);
+  ctx.font = '12px sans-serif';
+  const tw2 = ctx.measureText(labelH).width;
+  ctx.fillStyle = 'rgba(230,230,230,0.9)';
+  ctx.fillRect(-tw2/2 - 6, -8, tw2 + 12, 16);
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+  ctx.strokeRect(-tw2/2 - 6, -8, tw2 + 12, 16);
+  ctx.fillStyle = '#111';
+  ctx.fillText(labelH, -tw2/2, 4);
+  ctx.restore();
+  ctx.restore();
 }
 
 function renderLayers(){ layersEl.innerHTML=''; for(let i=layers.length-1;i>=0;i--){ const l=layers[i]; const div=document.createElement('div'); div.className='layer'+(l.id===activeLayerId?' active':''); div.style.opacity = l.visible ? '1' : '0.45'; const vis=document.createElement('button'); vis.textContent=l.visible?'On':'Off'; vis.title='Toggle visibility'; vis.addEventListener('click',(e)=>{e.stopPropagation(); l.visible=!l.visible; renderLayers(); draw();}); const name=document.createElement('div'); name.className='name'; name.textContent=l.name; name.style.textDecoration = l.visible ? 'none' : 'line-through'; div.appendChild(vis); div.appendChild(name); div.addEventListener('click',()=>{activeLayerId=l.id; renderLayers(); draw();}); layersEl.appendChild(div);} }
