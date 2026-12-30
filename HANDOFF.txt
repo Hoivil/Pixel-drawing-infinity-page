@@ -1,0 +1,202 @@
+PixelGrid / Bisecta handoff (thorough)
+=====================================
+
+Date/context: handoff prepared after startup-centering fixes + Bisecta/Nested Canvas naming work.
+Audience: next OpenCode session continuing this project.
+
+Workspace / project
+-------------------
+- Main app (single-file): C:\opencode projects\PixelGrid\index.html
+- Repo: https://github.com/Hoivil/Pixel-drawing-infinity-page.git (branch main, GitHub Pages)
+- Live: https://hoivil.github.io/Pixel-drawing-infinity-page/
+- Local git state at handoff:
+  - main pushed up to cf7b2b5 ("Fix startup centering, restrict preview, and i18n cursor options")
+  - Working tree is DIRTY (uncommitted local changes): M index.html
+  - Untracked: ?? perf-report.md (local perf smoke report; do not commit unless requested)
+- Other local projects (context only): C:\opencode projects\Miracle, QuickSnap, LayoutFix; desktop shortcuts in C:\Users\user\Desktop\slopapps\.
+- Convention: one project folder per small app.
+
+What PixelGrid/Bisecta is (current behavior)
+---------------------------------------------
+Single-file infinite pixel-drawing app (index.html) with:
+- Infinite canvas feel, hard world limit 16384x16384 centered at origin (-8192..8192).
+- Tools: pen/eraser/fill/line/rect/circle/select/pick/hand(pan). Grid toggle, mirror drawing, color wheel, palette.
+- Zoom changes cell/world step size (no brush-size tool). Status shows "cell = step wu (px)".
+- Save/export: exports PNG/JPG/WEBP cropped to used/furthest modified bounds; project save/load as JSON (bisecta-project.json now).
+- Layers panel on right; palette/wheel/tools on left.
+- "Nested Canvas" (formerly "Restrict area/SubCanvas" naming in UI): frame/bounds; can be active to restrict drawing; has W/H inputs, draggable frame, resize handles, OK/Cancel/Apply.
+- Cursor modes (Settings): dot (free-flowing), dot_frame, frame (magnetic), frame_arrow, crosshair.
+- Language selector (short codes) with localStorage persistence and browser-language default.
+- Mouse/pen button + keyboard bindings stored in localStorage; press-to-bind UI.
+- Touch: touch-action:none, two-finger pinch zoom/pan, Hand/Pan toggle.
+- Symmetry menu (mirror split button): Vertical/Horizontal + drawable Zone + clear zone + center symmetry line highlight.
+- RMB can be pen/eraser secondary; palette right-click sets secondary, Shift+click removes; Alt+click eyedropper (LMB primary, RMB secondary).
+- Color swap button near language switch.
+
+Changes made this session (important)
+-------------------------------------
+
+Pushed (cf7b2b5)
+- Startup centering/restrict-preview behavior fixes and i18n cursor options (commit pushed to main).
+- Key startup bug fixed: after startup recenter/fit, baseDirty = true was not set, so cached base canvas kept old offset until pan/zoom forced redraw. Fix: mark baseDirty = true when initial center/fit is applied.
+
+Uncommitted local edits (currently in index.html, NOT pushed)
+1. Branding rename to Bisecta (UI)
+   - <title>Bisecta</title> and header <h1>Bisecta</h1>.
+   - Project download filename changed to bisecta-project.json.
+
+2. localStorage keys migrated safely
+   - Reads new bisecta_* keys first, falls back to old pixelgrid_*.
+   - Writes new bisecta_* keys.
+   - Keys: bisecta_lang (fallback pixelgrid_lang), bisecta_cursor_style, bisecta_binds, bisecta_keybinds.
+   - Keeps existing user settings/binds working.
+
+3. Nested Canvas naming / translations
+   - "Restrict area/SubCanvas" UI text replaced with Nested Canvas (EN) and translated labels:
+     - en: Nested Canvas
+     - ru: Вложенный холст
+     - uk: Вкладене полотно
+     - es: Lienzo anidado
+     - fr: Canevas imbriqué
+     - de: Eingebettete Leinwand
+     - pt: Tela aninhada
+     - it: Tela nidificata
+     - pl: Zagnieżdżone płótno
+     - tr: İç içe tuval
+     - zh: 嵌套画布
+     - ja: ネストキャンバス
+     - ko: 중첩 캔버스
+   - Internal JS variable names still restrictArea / restrict* (intentional; no functional rename).
+
+4. Nested Canvas launch behavior changed (per user request)
+   - On launch, nested canvas is created and shown on canvas ACTIVE by default (active:true, editing:false) and panel is shown.
+   - This means drawing is constrained to nested canvas by default on fresh launch (matches "show it on canvas" + "I can ignore it and draw outside" bug report fix). CONFIRM this is desired before pushing.
+   - restrictBtn gets .active on launch.
+
+5. Startup fit/center logic
+   - center() centers on restrict/nested-canvas bounds when present.
+   - ensureInitialLayout() fits to nested canvas when present (uses pad), clamps then centers on first/non-user-panned layout, sets didInitialCenter, baseDirty=true, draws.
+   - Added window.load recheck and delayed retries (60/250/1000ms) and pointerenter/pointerdown/layout guards to avoid "jumps into place only after click".
+
+6. Status box made copyable (debug convenience; keep or revert based on UX preference)
+   - .status changed from pointer-events:none to pointer-events:auto; user-select:text; -webkit-user-select:text.
+
+Confirmed fixes / bug-hunt notes
+--------------------------------
+
+Startup "view not centered on load / jumps only after click/move"
+- Symptom: on fresh load the frame/nested canvas appeared offset (user saw ~bottom-right), but after scroll/move it snapped correct.
+- Root causes found:
+  1. center() was being undone by clampView() (clamp re-centered to active bounds/full canvas). Fix: for initial preview/launch centering, clamp then center (and/or center based on restrict bounds).
+  2. After recentering, the base canvas was stale because baseDirty was not set. The screen only updated after pan/zoom invalidated/redrew. Fix: baseDirty = true on initial fit/center.
+  3. Launch layout settling/race (canvas size changes after first paint). Fix: extra ensureInitialLayout(true) retries on requestAnimationFrame, load, delayed timers, and on pointerenter/pointerdown when not user-panned.
+- How to diagnose quickly: add temporary debug in status (offsetX,offsetY,scale,rect size,bitmap size,dpr,scrollY) and/or draw red cross = view center, green cross = world origin (offsetX + 0*scale, offsetY + 0*scale). If values are correct but image is wrong, suspect stale base/overlay draw, not math.
+- Debug values seen in this environment: offset=297,407.5 scale=0.501953125 rect=594x815 bitmap=594x815 dpr=1 (centered). User reported off~705,451 s~0.803 r=1410x902 b=1410x902 dpr=1.00 sy=0 which was mathematically centered for their view.
+
+"Dragging enter size thing / restrict frame moves on drag" on startup
+- Cause: launch restrict area was created with editing:true (preview editing mode intercepted pointer). Fix: launch uses editing:false (preview/active frame shown, no edit drag).
+
+Other recent fixes already in codebase (from recent commits/context)
+- RMB selecting a palette color switches RMB tool to pen and updates UI.
+- Hover cursor rims fit inside cell (outer/inner rim logic adjusted).
+- Palette swatches: bigger hit area, no gaps.
+- Fast drawing interpolation prevents skipped tiles.
+- Cursor modes added (dot/frame/dot+frame/frame+arrow/crosshair).
+- Zoom toward cursor / keyboard zoom uses last pointer.
+- Mirror split-button active highlight; mirror zone visible while drawing.
+
+Known issues / unfinished items (handoff priorities)
+----------------------------------------------------
+
+1. User-reported unresolved: "Hints on languages are question marks"
+   - Could NOT reproduce literal question marks in a local browser test.
+   - Tested by switching lang in-page: ru renders Cyrillic hints correctly; es/fr/de/pt/it/pl/tr/uk/zh/ja/ko fall back to English for missing hint keys (no "?").
+   - Needs reproduction details from user: which exact hint (top bar #topHint, left hint box #hintBox, settings hint #settingsHint, mirror hint, or language dropdown), which language, screenshot, and whether cached.
+   - Possible causes to check:
+     - font/glyph fallback on user machine for specific language chars showing tofu/question marks;
+     - stale cached file (user previously saw old debug format proving stale cache);
+     - actual missing translation keys causing visible fallback not desired.
+
+2. i18n is still partially hardcoded (user said "We should not ahve any hardcoded stuff like that")
+   - applyLang() contains hardcoded overrides:
+     - setBtnLabel(document.getElementById('bindResetBtn'), (lang==='ru' ? '\u0421\u0431\u0440\u043e\u0441\u0438\u0442\u044c' : 'Reset defaults'));
+     - setText('settingsHint', (lang==='ru' ? ... : 'Click "Set button" next to an action, then press your pen/mouse button.'));  (overrides L.settingsHint)
+   - Many keys missing from non-EN/RU language objects (they fall back to English via merge). Missing at least: topHint, settingsHint, settingsKeys, hint, mirrorHint (and maybe some newer keys like cursor names/crosshair depending on lang object completeness).
+   - Status bar labels in draw() are hardcoded English: pos/cell/tool/layer/draw.
+   - Default HTML text is hardcoded English (acceptable as fallback before applyLang(), but keep consistent).
+   - Goal: move all user-visible strings into i18n structure with EN fallback; avoid per-language ternaries in code.
+
+3. Mirror hint element ID mismatch (likely bug)
+   - applyLang() calls setText('lblMirrorHint', L.mirrorHint); but browser evaluation returned lblMirrorHint = null.
+   - Verify actual element ID in HTML (search for mirror hint element). Fix ID or selector.
+
+4. Startup/first-paint alignment may still be environment-specific
+   - User reported "doesn't point at it right away / starts bottom-right" in Chrome+Firefox; fixed by stale-base + layout retries, but this was fragile before. Re-test hard refresh with cleared bisecta_*/pixelgrid_* localStorage and normal cache-disabled reload.
+   - Current startup intentionally centers on Nested Canvas and marks it active.
+
+5. Nested Canvas is now active by default on launch (behavior change)
+   - User asked to "show restriction on canvas on every new launch" and then reported drawing outside it; fix made it active by default. This also means users start constrained. CONFIRM desired UX.
+   - restrictPanel is shown on launch (active by default). Previous code showed panel but not active.
+
+6. Naming inconsistency
+   - UI/branding: Bisecta. Repo/folder still PixelGrid (C:\opencode projects\PixelGrid, repo name Pixel-drawing-infinity-page). localStorage migrated to bisecta_* with fallback.
+   - User considered renaming repo/page; GitHub Pages URL changes with repo rename.
+
+Commonly recurring bugs / gotchas (for next session)
+----------------------------------------------------
+- Stale base-canvas after changing offset/scale programmatically: if you move/center view without drawing, set baseDirty = true before draw() (or force full redraw). Symptom: UI says centered but pixels/frame look offset until pan/zoom.
+- clampView() vs center() ordering: clamp can recenter to active bounds. When intentionally centering on nested canvas preview/launch, be explicit about order and which bounds are "active".
+- Layout race on first load: canvas/view rect can change after initial script run (fonts/panels/scrollbar/layout settle). Use requestAnimationFrame, load, resize observer/window resize, and delayed retries; guard with userPanned/didInitialCenter.
+- Do not set preview restrictArea to editing:true by default unless you want drag/resize interaction immediately; it hijacks pointer behavior.
+- Cache confusion: user often needs hard refresh (Ctrl+F5) after local edits; browser may run stale JS. Debug line in status helps confirm running version.
+- i18n fallbacks: applyLang() merges EN then selected lang (const L = { ...(I18N.en || {}), ...(I18N[lang] || I18N.en || {}) }). Missing keys fall back to English, but also avoid hardcoded post-overrides in code.
+- Encoding/mojibake risk when editing via shell/python snippets: file is UTF-8. Prefer JS \uXXXX escapes for non-ASCII in source edits (already used). Be careful with PowerShell quoting; use Python for structured replacements when needed.
+- Do not break localStorage compatibility: keep fallback reads from old pixelgrid_* when introducing bisecta_*.
+- Do not recreate default active restriction unexpectedly: only create/show as intended. Previous bug: restrict shown but not active; later changed to active on launch.
+- Performance-sensitive areas: hover/draw use rAF scheduling + base/overlay canvases + tile cache; avoid per-frame heavy allocations. Cursor-scale feature was removed due to lag concerns.
+- Selection/fill bounds must respect restrict/nested canvas when active (inRestrict() / activeBounds() paths).
+- JS syntax check command used (PowerShell, extract script block to temp and run node --check):
+
+  cd "C:\opencode projects\PixelGrid"
+  $html = Get-Content index.html -Raw
+  $m = [regex]::Match($html, '<script>(.*?)</script>', 'Singleline')
+  Set-Content -Path "$env:TEMP\pg_check.js" -Value $m.Groups[1].Value -Encoding utf8
+  node --check "$env:TEMP\pg_check.js"
+
+Files/areas to inspect first next session
+-----------------------------------------
+- C:\opencode projects\PixelGrid\index.html
+  - i18n object: around "const I18N = { ... }" (en starts ~1059, ru ~1100, others compact lines ~1141-1151)
+  - applyLang() (~1244+): hardcoded overrides + missing mirror hint target
+  - startup/layout: center(), clampView(), ensureInitialLayout(), initial launch block creating restrictArea
+  - restrict/nested canvas: restrictArea creation, inRestrict(), activeBounds(), overlay handlers
+  - status rendering in draw() (hardcoded labels)
+- C:\opencode projects\PixelGrid\perf-report.md (untracked, local only)
+
+Suggested next steps (in order)
+-------------------------------
+1. Reproduce the reported "question marks on language hints" with user details; if it's font/glyph fallback, confirm which chars/languages; if stale cache, confirm after Ctrl+F5.
+2. Fix i18n cleanup (requested): remove hardcoded settingsHint/reset-button ternaries in applyLang(); move strings into I18N (all langs or EN+RU + explicit fallback). Add missing hint/keys translations where practical.
+3. Fix lblMirrorHint ID mismatch so mirror hint updates.
+4. Decide/confirm Nested Canvas default: active+shown on every launch (current local behavior) vs shown but inactive. Current local code = active.
+5. Smoke test: syntax check (node --check extracted script), hard refresh with cleared storage, verify startup center, drawing constrained when nested canvas active, language switching, cursor modes, RMB/Alt behaviors.
+6. Commit/push local index.html changes (exclude perf-report.md unless wanted). Suggested commit message: e.g. "Rename to Bisecta, activate nested canvas on launch, and migrate i18n keys".
+7. Only after push/confirm: consider repo rename on GitHub (Pages URL will change) and update local remote if desired.
+
+Quick verification commands
+---------------------------
+cd "C:\opencode projects\PixelGrid"
+git status --short
+
+# JS syntax check (extract script block)
+$html = Get-Content index.html -Raw
+$m = [regex]::Match($html, '<script>(.*?)</script>', 'Singleline')
+Set-Content -Path "$env:TEMP\pg_check.js" -Value $m.Groups[1].Value -Encoding utf8
+node --check "$env:TEMP\pg_check.js"
+
+Notes
+-----
+- There is no build step; app is a single HTML file.
+- Browser storage clear for testing: DevTools Application/Storage or localStorage.clear() / remove bisecta_* and legacy pixelgrid_*.
+- perf-report.md is untracked local artifact from earlier perf smoke tests.
+- Current local code has uncommitted index.html changes (Bisecta rename, bisecta_* localStorage migration, Nested Canvas naming/translations, nested canvas active on launch). Verify behavior before pushing.

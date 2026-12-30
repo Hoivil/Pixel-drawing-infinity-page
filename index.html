@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>PixelGrid</title>
+  <title>Bisecta</title>
   <style>
     :root { color-scheme: dark; }
     html, body { height: 100%; margin: 0; }
@@ -108,24 +108,24 @@
       <button id="settingsBtn" type="button" title="Settings">Settings</button>
       <select id="langSelect" title="Language" style="width:52px;min-width:52px;padding:6px 2px;text-align:center;text-align-last:center;font-size:12px;">
         <option value="en" title="English">EN</option>
-        <option value="ru" title="???????">RU</option>
-        <option value="es" title="Espa?ol">ES</option>
-        <option value="fr" title="Fran?ais">FR</option>
+        <option value="ru" title="Русский">RU</option>
+        <option value="es" title="Español">ES</option>
+        <option value="fr" title="Français">FR</option>
         <option value="de" title="Deutsch">DE</option>
-        <option value="pt" title="Portugu?s">PT</option>
+        <option value="pt" title="Português">PT</option>
         <option value="it" title="Italiano">IT</option>
         <option value="pl" title="Polski">PL</option>
-        <option value="tr" title="T?rk?e">TR</option>
-        <option value="uk" title="??????????">UK</option>
-        <option value="zh" title="??">ZH</option>
-        <option value="ja" title="???">JA</option>
-        <option value="ko" title="???">KO</option>
+        <option value="tr" title="Türkçe">TR</option>
+        <option value="uk" title="Українська">UK</option>
+        <option value="zh" title="中文">ZH</option>
+        <option value="ja" title="日本語">JA</option>
+        <option value="ko" title="한국어">KO</option>
       </select>
     </div>
   </div>
   <div class="app">
     <div class="panel">
-      <h1>PixelGrid</h1>
+      <h1>Bisecta</h1>
 
       <div class="block" style="background:linear-gradient(180deg,#2a2f38 0%,#23262d 100%); border:1px solid #454c59; box-shadow:0 6px 16px rgba(0,0,0,0.18);">
         <h2 id="hdrProject" style="display:flex;align-items:center;gap:8px;font-size:13px;color:#e7ebf2;letter-spacing:.02em;">
@@ -161,7 +161,7 @@
         <div class="row" style="margin-bottom:0;">
           <button id="restrictBtn" type="button" style="display:inline-flex;align-items:center;gap:8px;width:100%;justify-content:center;">
             <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;"><path d="M4 7V4h3"/><path d="M20 7V4h-3"/><path d="M4 17v3h3"/><path d="M20 17v3h-3"/><path d="M9 9h6v6H9z"/></svg>
-            <span>Restrict area</span>
+            <span>Nested Canvas</span>
           </button>
         </div>
         <div id="restrictPanel" style="display:none;margin-top:8px;padding:8px;border:1px solid #4a5160;border-radius:6px;background:#1a1d24;">
@@ -241,15 +241,15 @@
     <div class="main">
       <canvas id="view"></canvas>
       <div class="status" id="status"></div>
-      <div id="restrictOverlay" style="display:none;position:absolute;left:0;top:0;background:rgba(30,34,42,0.96);border:1px solid #5a6270;border-radius:10px;padding:10px;z-index:20;min-width:220px;box-shadow:0 8px 24px rgba(0,0,0,0.35);pointer-events:auto;">
-        <div id="lblRestrictTitle" style="font-size:12px;color:#cfd5df;margin-bottom:8px;font-weight:600;">Restrict area</div>
-        <div class="row">
+      <div id="restrictOverlay" style="display:none;position:absolute;left:0;top:0;background:rgba(30,34,42,0.96);border:1px solid #5a6270;border-radius:10px;padding:10px;z-index:20;min-width:220px;box-shadow:0 8px 24px rgba(0,0,0,0.35);pointer-events:none;">
+        <div id="lblRestrictTitle" style="font-size:12px;color:#cfd5df;margin-bottom:8px;font-weight:600;">Nested Canvas</div>
+        <div class="row" style="pointer-events:auto;">
           <label for="restrictW2">W</label>
           <input id="restrictW2" type="number" min="1" max="16384" value="1024" style="width:80px;" />
           <label for="restrictH2">H</label>
           <input id="restrictH2" type="number" min="1" max="16384" value="1024" style="width:80px;" />
         </div>
-        <div class="row" style="margin-bottom:0;">
+        <div class="row" style="margin-bottom:0;pointer-events:auto;">
           <button id="restrictOkBtn2" type="button">OK</button>
           <button id="restrictCancelBtn2" type="button">Cancel</button>
         </div>
@@ -403,11 +403,13 @@ function positionRestrictOverlay(){
   const rw = restrictArea.w*scale;
   const rh = restrictArea.h*scale;
   let left = rx + rw/2 - ow/2;
-  let top = ry + rh - oh - 12; // inside bottom
-  if (rh < oh + 40 || rw < ow + 40) {
-    // place outside below frame
-    top = ry + rh + 12;
-  }
+  // prefer outside bottom, then outside top, then inside near top (away from edges)
+  const outsideBelow = ry + rh + 12;
+  const outsideAbove = ry - oh - 12;
+  const insideTop = ry + 20;
+  if (outsideBelow + oh <= mainRect.height - 8) top = outsideBelow;
+  else if (outsideAbove >= 8) top = outsideAbove;
+  else top = insideTop;
   const maxL = mainRect.width - ow - 8;
   const maxT = mainRect.height - oh - 8;
   left = Math.max(8, Math.min(maxL, left));
@@ -466,7 +468,7 @@ function pushUndo(action){ undoStack.push(action); if(undoStack.length>MAX_UNDO)
 let currentColor = colorInput.value;
 let secondaryColor = (color2Input && color2Input.value) || '#ffffff';
 let rmbTool = 'pen'; // 'pen' | 'eraser'
-let cursorStyle = localStorage.getItem('pixelgrid_cursor_style') || 'frame';
+let cursorStyle = localStorage.getItem('bisecta_cursor_style') || localStorage.getItem('pixelgrid_cursor_style') || 'frame';
 let strokeIsRmb = false;
 let tool = 'pen';
 let showGrid = true;
@@ -484,7 +486,7 @@ let pinch = null;
 const DEFAULT_BINDS = { "1":"pan", "2":"secondary_draw", "3":"zoom_out", "4":"zoom_in" };
 function loadBinds(){
   try{
-    const raw=JSON.parse(localStorage.getItem('pixelgrid_binds')||'{}');
+    const raw=JSON.parse(localStorage.getItem('bisecta_binds') || localStorage.getItem('pixelgrid_binds') || '{}');
     // migrate old shape
     if(raw && ('btn1' in raw || 'btn2' in raw)){
       const m = {"1":raw.btn1||DEFAULT_BINDS["1"],"2":raw.btn2||DEFAULT_BINDS["2"],"3":raw.btn3||DEFAULT_BINDS["3"],"4":raw.btn4||DEFAULT_BINDS["4"]};
@@ -494,13 +496,13 @@ function loadBinds(){
   }catch(_){ return { ...DEFAULT_BINDS }; }
 }
 let buttonBinds = loadBinds();
-function saveBinds(){ localStorage.setItem('pixelgrid_binds', JSON.stringify(buttonBinds)); }
+function saveBinds(){ localStorage.setItem('bisecta_binds', JSON.stringify(buttonBinds)); }
 function getBindForButton(btn){ return buttonBinds[String(btn)] || 'none'; }
 
 const DEFAULT_KEY_BINDS = {};
-function loadKeyBinds(){ try{ return { ...DEFAULT_KEY_BINDS, ...(JSON.parse(localStorage.getItem('pixelgrid_keybinds')||'{}')||{}) }; }catch(_){ return { ...DEFAULT_KEY_BINDS }; } }
+function loadKeyBinds(){ try{ return { ...DEFAULT_KEY_BINDS, ...(JSON.parse(localStorage.getItem('bisecta_keybinds') || localStorage.getItem('pixelgrid_keybinds') || '{}')||{}) }; }catch(_){ return { ...DEFAULT_KEY_BINDS }; } }
 let keyBinds = loadKeyBinds();
-function saveKeyBinds(){ localStorage.setItem('pixelgrid_keybinds', JSON.stringify(keyBinds)); }
+function saveKeyBinds(){ localStorage.setItem('bisecta_keybinds', JSON.stringify(keyBinds)); }
 function getBindForKey(code){ return keyBinds[String(code)] || null; }
 let drawing=false, panning=false, panStart=null, hoverCell=null;
 let lastPaintCell = null;
@@ -520,7 +522,7 @@ let restrictDrag = null;
 function getRestrictHandle(worldX, worldY){
   if(!restrictArea) return null;
   const r = restrictArea;
-  const margin = Math.max(6, 10/scale);
+  const margin = Math.max(8, 14/scale);
   const nearL = Math.abs(worldX - r.x) <= margin;
   const nearR = Math.abs(worldX - (r.x+r.w)) <= margin;
   const nearT = Math.abs(worldY - r.y) <= margin;
@@ -1085,7 +1087,7 @@ const I18N = {
     keepOneLayer:'Keep at least one layer.',
     layerNamePrompt:'Layer name:',
     project:'Project', saveProject:'Save project', loadProject:'Load project', export:'Export', save:'Save',
-    restrictArea:'Restrict area', restrictDrag:'Drag the frame to move it before OK.', apply:'Apply', ok:'OK', cancel:'Cancel',
+    restrictArea:'Nested Canvas', restrictDrag:'Drag the frame to move it before OK.', apply:'Apply', ok:'OK', cancel:'Cancel',
     tool:'Tool', lmb:'LMB', rmb:'RMB', undo:'Undo', redo:'Redo', clearAll:'Clear all',
     palette:'Palette', addColor:'Add color', exportPalette:'Export palette', importPalette:'Import palette',
     paletteJson:'Palette JSON', copyJson:'Copy JSON', applyJson:'Apply JSON',
@@ -1094,7 +1096,7 @@ const I18N = {
     layers:'Layers', add:'Add', del:'Delete', rename:'Rename', up:'Up', down:'Down', clearLayer:'Clear layer',
     pen:'Pen', eraser:'Eraser', fill:'Fill', line:'Line', rect:'Rect', circle:'Circle', select:'Select', pick:'Pick', pan:'Hand', grid:'Grid', mirror:'Mirror',
     mirrorV:'Vertical', mirrorH:'Horizontal', drawZone:'Zone', clearZone:'Clear zone', mirrorHint:'Draw a rectangle to limit mirroring.',
-    restrictTitle:'Restrict area',
+    restrictTitle:'Nested Canvas',
     noDrawSave:'No drawing to save yet.', savedPrefix:'Saved ', projectSaved:'Project saved.', invalidProject:'Invalid project file.', invalidPalette:'Invalid palette file.'
   },
   ru: {
@@ -1126,7 +1128,7 @@ const I18N = {
     keepOneLayer:'\u041e\u0441\u0442\u0430\u0432\u044c\u0442\u0435 \u0445\u043e\u0442\u044f \u0431\u044b \u043e\u0434\u0438\u043d \u0441\u043b\u043e\u0439.',
     layerNamePrompt:'\u0418\u043c\u044f \u0441\u043b\u043e\u044f:',
     project:'\u041f\u0440\u043e\u0435\u043a\u0442', saveProject:'\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u043f\u0440\u043e\u0435\u043a\u0442', loadProject:'\u0417\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u043f\u0440\u043e\u0435\u043a\u0442', export:'\u042d\u043a\u0441\u043f\u043e\u0440\u0442', save:'\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c',
-    restrictArea:'\u041e\u0433\u0440\u0430\u043d\u0438\u0447\u0438\u0442\u044c \u043e\u0431\u043b\u0430\u0441\u0442\u044c', restrictDrag:'\u041f\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u0440\u0430\u043c\u043a\u0443, \u0437\u0430\u0442\u0435\u043c \u043d\u0430\u0436\u043c\u0438\u0442\u0435 OK.', apply:'\u041f\u0440\u0438\u043c\u0435\u043d\u0438\u0442\u044c', ok:'OK', cancel:'\u041e\u0442\u043c\u0435\u043d\u0430',
+    restrictArea:'\u0412\u043b\u043e\u0436\u0435\u043d\u043d\u044b\u0439 \u0445\u043e\u043b\u0441\u0442', restrictDrag:'\u041f\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u0440\u0430\u043c\u043a\u0443, \u0437\u0430\u0442\u0435\u043c \u043d\u0430\u0436\u043c\u0438\u0442\u0435 OK.', apply:'\u041f\u0440\u0438\u043c\u0435\u043d\u0438\u0442\u044c', ok:'OK', cancel:'\u041e\u0442\u043c\u0435\u043d\u0430',
     tool:'\u0418\u043d\u0441\u0442\u0440\u0443\u043c\u0435\u043d\u0442', lmb:'\u041b\u041a\u041c', rmb:'\u041f\u041a\u041c', undo:'\u041e\u0442\u043c\u0435\u043d\u0430', redo:'\u041f\u043e\u0432\u0442\u043e\u0440', clearAll:'\u041e\u0447\u0438\u0441\u0442\u0438\u0442\u044c \u0432\u0441\u0451',
     palette:'\u041f\u0430\u043b\u0438\u0442\u0440\u0430', addColor:'\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c \u0446\u0432\u0435\u0442', exportPalette:'\u042d\u043a\u0441\u043f\u043e\u0440\u0442 \u043f\u0430\u043b\u0438\u0442\u0440\u044b', importPalette:'\u0418\u043c\u043f\u043e\u0440\u0442 \u043f\u0430\u043b\u0438\u0442\u0440\u044b',
     paletteJson:'JSON \u043f\u0430\u043b\u0438\u0442\u0440\u044b', copyJson:'\u041a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u0442\u044c JSON', applyJson:'\u041f\u0440\u0438\u043c\u0435\u043d\u0438\u0442\u044c JSON',
@@ -1135,20 +1137,20 @@ const I18N = {
     layers:'\u0421\u043b\u043e\u0438', add:'\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c', del:'\u0423\u0434\u0430\u043b\u0438\u0442\u044c', rename:'\u041f\u0435\u0440\u0435\u0438\u043c\u0435\u043d.', up:'\u0412\u0432\u0435\u0440\u0445', down:'\u0412\u043d\u0438\u0437', clearLayer:'\u041e\u0447\u0438\u0441\u0442\u0438\u0442\u044c \u0441\u043b\u043e\u0439',
     pen:'\u041f\u0435\u0440\u043e', eraser:'\u041b\u0430\u0441\u0442\u0438\u043a', fill:'\u0417\u0430\u043b\u0438\u0432\u043a\u0430', line:'\u041b\u0438\u043d\u0438\u044f', rect:'\u041f\u0440\u044f\u043c\u043e\u0443\u0433.', circle:'\u041a\u0440\u0443\u0433', select:'\u0412\u044b\u0434\u0435\u043b\u0435\u043d\u0438\u0435', pick:'\u041f\u0438\u043f\u0435\u0442\u043a\u0430', pan:'\u0420\u0443\u043a\u0430', grid:'\u0421\u0435\u0442\u043a\u0430', mirror:'\u0417\u0435\u0440\u043a\u0430\u043b\u043e',
     mirrorV:'\u0412\u0435\u0440\u0442\u0438\u043a\u0430\u043b\u044c', mirrorH:'\u0413\u043e\u0440\u0438\u0437\u043e\u043d\u0442\u0430\u043b\u044c', drawZone:'\u0417\u043e\u043d\u0430', clearZone:'\u0423\u0431\u0440\u0430\u0442\u044c \u0437\u043e\u043d\u0443', mirrorHint:'\u041d\u0430\u0440\u0438\u0441\u0443\u0439\u0442\u0435 \u043f\u0440\u044f\u043c\u043e\u0443\u0433\u043e\u043b\u044c\u043d\u0438\u043a \u0434\u043b\u044f \u043e\u0433\u0440\u0430\u043d\u0438\u0447\u0435\u043d\u0438\u044f \u0437\u0435\u0440\u043a\u0430\u043b\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f.',
-    restrictTitle:'\u041e\u0433\u0440\u0430\u043d\u0438\u0447\u0435\u043d\u0438\u0435 \u043e\u0431\u043b\u0430\u0441\u0442\u0438',
+    restrictTitle:'\u0412\u043b\u043e\u0436\u0435\u043d\u043d\u044b\u0439 \u0445\u043e\u043b\u0441\u0442',
     noDrawSave:'\u041f\u043e\u043a\u0430 \u043d\u0435\u0447\u0435\u0433\u043e \u0441\u043e\u0445\u0440\u0430\u043d\u044f\u0442\u044c.', savedPrefix:'\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u043e: ', projectSaved:'\u041f\u0440\u043e\u0435\u043a\u0442 \u0441\u043e\u0445\u0440\u0430\u043d\u0451\u043d.', invalidProject:'\u041d\u0435\u0432\u0435\u0440\u043d\u044b\u0439 \u0444\u0430\u0439\u043b \u043f\u0440\u043e\u0435\u043a\u0442\u0430.', invalidPalette:'\u041d\u0435\u0432\u0435\u0440\u043d\u044b\u0439 \u0444\u0430\u0439\u043b \u043f\u0430\u043b\u0438\u0442\u0440\u044b.'
   },
-  es: { settings:'Ajustes', close:'Cerrar', project:'Proyecto', saveProject:'Guardar proyecto', loadProject:'Cargar proyecto', export:'Exportar', save:'Guardar', restrictArea:'Restringir \u00e1rea', apply:'Aplicar', ok:'OK', cancel:'Cancelar', tool:'Herramienta', lmb:'LMB', rmb:'RMB', undo:'Deshacer', redo:'Rehacer', clearAll:'Borrar todo', palette:'Paleta', addColor:'A\u00f1adir color', exportPalette:'Exportar paleta', importPalette:'Importar paleta', paletteJson:'JSON de paleta', copyJson:'Copiar JSON', applyJson:'Aplicar JSON', colorWheel:'Rueda de color', layers:'Capas', add:'A\u00f1adir', del:'Eliminar', rename:'Renombrar', up:'Subir', down:'Bajar', clearLayer:'Limpiar capa', pen:'L\u00e1piz', eraser:'Borrador', fill:'Relleno', line:'L\u00ednea', rect:'Rect.', circle:'C\u00edrculo', select:'Selecci\u00f3n', pick:'Cuentagotas', pan:'Mano', grid:'Cuadr\u00edcula', mirror:'Espejo', mirrorV:'Vertical', mirrorH:'Horizontal', drawZone:'Zona', clearZone:'Borrar zona', restrictTitle:'Restringir \u00e1rea', noDrawSave:'No hay dibujo para guardar.', savedPrefix:'Guardado ', projectSaved:'Proyecto guardado.', invalidProject:'Archivo de proyecto no v\u00e1lido.', invalidPalette:'Archivo de paleta no v\u00e1lido.' },
-  fr: { settings:'Param\u00e8tres', close:'Fermer', project:'Projet', saveProject:'Enregistrer le projet', loadProject:'Charger le projet', export:'Exporter', save:'Enregistrer', restrictArea:'Limiter la zone', apply:'Appliquer', ok:'OK', cancel:'Annuler', tool:'Outil', lmb:'LMB', rmb:'RMB', undo:'Annuler', redo:'R\u00e9tablir', clearAll:'Tout effacer', palette:'Palette', addColor:'Ajouter couleur', exportPalette:'Exporter palette', importPalette:'Importer palette', paletteJson:'JSON palette', copyJson:'Copier JSON', applyJson:'Appliquer JSON', colorWheel:'Roue chromatique', layers:'Calques', add:'Ajouter', del:'Supprimer', rename:'Renommer', up:'Haut', down:'Bas', clearLayer:'Vider calque', pen:'Crayon', eraser:'Gomme', fill:'Remplir', line:'Ligne', rect:'Rect.', circle:'Cercle', select:'S\u00e9lection', pick:'Pipette', pan:'Main', grid:'Grille', mirror:'Miroir', mirrorV:'Vertical', mirrorH:'Horizontal', drawZone:'Zone', clearZone:'Effacer zone', restrictTitle:'Limiter la zone', noDrawSave:'Aucun dessin \u00e0 enregistrer.', savedPrefix:'Enregistr\u00e9 ', projectSaved:'Projet enregistr\u00e9.', invalidProject:'Fichier projet invalide.', invalidPalette:'Fichier palette invalide.' },
-  de: { settings:'Einstellungen', close:'Schlie\u00dfen', project:'Projekt', saveProject:'Projekt speichern', loadProject:'Projekt laden', export:'Export', save:'Speichern', restrictArea:'Bereich begrenzen', apply:'Anwenden', ok:'OK', cancel:'Abbrechen', tool:'Werkzeug', lmb:'LMT', rmb:'RMT', undo:'R\u00fcckg\u00e4ngig', redo:'Wiederholen', clearAll:'Alles l\u00f6schen', palette:'Palette', addColor:'Farbe hinzuf\u00fcgen', exportPalette:'Palette exportieren', importPalette:'Palette importieren', paletteJson:'Palette JSON', copyJson:'JSON kopieren', applyJson:'JSON anwenden', colorWheel:'Farbrad', layers:'Ebenen', add:'Hinzuf\u00fcgen', del:'L\u00f6schen', rename:'Umbenennen', up:'Hoch', down:'Runter', clearLayer:'Ebene leeren', pen:'Stift', eraser:'Radierer', fill:'F\u00fcllen', line:'Linie', rect:'Rechteck', circle:'Kreis', select:'Auswahl', pick:'Pipette', pan:'Hand', grid:'Raster', mirror:'Spiegeln', mirrorV:'Vertikal', mirrorH:'Horizontal', drawZone:'Zone', clearZone:'Zone l\u00f6schen', restrictTitle:'Bereich begrenzen', noDrawSave:'Keine Zeichnung zum Speichern.', savedPrefix:'Gespeichert ', projectSaved:'Projekt gespeichert.', invalidProject:'Ung\u00fcltige Projektdatei.', invalidPalette:'Ung\u00fcltige Palettendatei.' },
-  pt: { settings:'Configura\u00e7\u00f5es', close:'Fechar', project:'Projeto', saveProject:'Salvar projeto', loadProject:'Carregar projeto', export:'Exportar', save:'Salvar', restrictArea:'Restringir \u00e1rea', apply:'Aplicar', ok:'OK', cancel:'Cancelar', tool:'Ferramenta', lmb:'LMB', rmb:'RMB', undo:'Desfazer', redo:'Refazer', clearAll:'Limpar tudo', palette:'Paleta', addColor:'Adicionar cor', exportPalette:'Exportar paleta', importPalette:'Importar paleta', paletteJson:'JSON da paleta', copyJson:'Copiar JSON', applyJson:'Aplicar JSON', colorWheel:'Roda de cores', layers:'Camadas', add:'Adicionar', del:'Excluir', rename:'Renomear', up:'Cima', down:'Baixo', clearLayer:'Limpar camada', pen:'Caneta', eraser:'Borracha', fill:'Preencher', line:'Linha', rect:'Ret\u00e2ngulo', circle:'C\u00edrculo', select:'Sele\u00e7\u00e3o', pick:'Conta-gotas', pan:'M\u00e3o', grid:'Grade', mirror:'Espelho', mirrorV:'Vertical', mirrorH:'Horizontal', drawZone:'Zona', clearZone:'Limpar zona', restrictTitle:'Restringir \u00e1rea', noDrawSave:'Nada para salvar.', savedPrefix:'Salvo ', projectSaved:'Projeto salvo.', invalidProject:'Arquivo de projeto inv\u00e1lido.', invalidPalette:'Arquivo de paleta inv\u00e1lido.' },
-  it: { settings:'Impostazioni', close:'Chiudi', project:'Progetto', saveProject:'Salva progetto', loadProject:'Carica progetto', export:'Esporta', save:'Salva', restrictArea:'Limita area', apply:'Applica', ok:'OK', cancel:'Annulla', tool:'Strumento', lmb:'LMB', rmb:'RMB', undo:'Annulla', redo:'Ripeti', clearAll:'Cancella tutto', palette:'Palette', addColor:'Aggiungi colore', exportPalette:'Esporta palette', importPalette:'Importa palette', paletteJson:'JSON palette', copyJson:'Copia JSON', applyJson:'Applica JSON', colorWheel:'Ruota colori', layers:'Livelli', add:'Aggiungi', del:'Elimina', rename:'Rinomina', up:'Su', down:'Gi\u00f9', clearLayer:'Pulisci livello', pen:'Penna', eraser:'Gomma', fill:'Riempi', line:'Linea', rect:'Rett.', circle:'Cerchio', select:'Selezione', pick:'Contagocce', pan:'Mano', grid:'Griglia', mirror:'Specchio', mirrorV:'Verticale', mirrorH:'Orizzontale', drawZone:'Zona', clearZone:'Pulisci zona', restrictTitle:'Limita area', noDrawSave:'Niente da salvare.', savedPrefix:'Salvato ', projectSaved:'Progetto salvato.', invalidProject:'File progetto non valido.', invalidPalette:'File palette non valido.' },
-  pl: { settings:'Ustawienia', close:'Zamknij', project:'Projekt', saveProject:'Zapisz projekt', loadProject:'Wczytaj projekt', export:'Eksport', save:'Zapisz', restrictArea:'Ogranicz obszar', apply:'Zastosuj', ok:'OK', cancel:'Anuluj', tool:'Narz\u0119dzie', lmb:'LPM', rmb:'PPM', undo:'Cofnij', redo:'Pon\u00f3w', clearAll:'Wyczy\u015b\u0107 wszystko', palette:'Paleta', addColor:'Dodaj kolor', exportPalette:'Eksport palety', importPalette:'Import palety', paletteJson:'JSON palety', copyJson:'Kopiuj JSON', applyJson:'Zastosuj JSON', colorWheel:'Ko\u0142o kolor\u00f3w', layers:'Warstwy', add:'Dodaj', del:'Usu\u0144', rename:'Zmie\u0144 nazw\u0119', up:'G\u00f3ra', down:'D\u00f3\u0142', clearLayer:'Wyczy\u015b\u0107 warstw\u0119', pen:'Pi\u00f3ro', eraser:'Gumka', fill:'Wype\u0142nij', line:'Linia', rect:'Prostok\u0105t', circle:'Okr\u0105g', select:'Zaznacz', pick:'Pipeta', pan:'R\u0119ka', grid:'Siatka', mirror:'Lustro', mirrorV:'Pionowo', mirrorH:'Poziomo', drawZone:'Strefa', clearZone:'Usu\u0144 stref\u0119', restrictTitle:'Ogranicz obszar', noDrawSave:'Brak rysunku do zapisania.', savedPrefix:'Zapisano ', projectSaved:'Projekt zapisany.', invalidProject:'Nieprawid\u0142owy plik projektu.', invalidPalette:'Nieprawid\u0142owy plik palety.' },
-  tr: { settings:'Ayarlar', close:'Kapat', project:'Proje', saveProject:'Projeyi kaydet', loadProject:'Proje y\u00fckle', export:'D\u0131\u015fa aktar', save:'Kaydet', restrictArea:'Alan\u0131 s\u0131n\u0131rla', apply:'Uygula', ok:'Tamam', cancel:'\u0130ptal', tool:'Ara\u00e7', lmb:'Sol', rmb:'Sa\u011f', undo:'Geri al', redo:'Yinele', clearAll:'T\u00fcm\u00fcn\u00fc temizle', palette:'Palet', addColor:'Renk ekle', exportPalette:'Paleti d\u0131\u015fa aktar', importPalette:'Paleti i\u00e7e aktar', paletteJson:'Palet JSON', copyJson:'JSON kopyala', applyJson:'JSON uygula', colorWheel:'Renk tekeri', layers:'Katmanlar', add:'Ekle', del:'Sil', rename:'Yeniden adland\u0131r', up:'Yukar\u0131', down:'A\u015fa\u011f\u0131', clearLayer:'Katman\u0131 temizle', pen:'Kalem', eraser:'Silgi', fill:'Doldur', line:'\u00c7izgi', rect:'Dikd\u00f6rtgen', circle:'Daire', select:'Se\u00e7im', pick:'Damlal\u0131k', pan:'El', grid:'Izgara', mirror:'Ayna', mirrorV:'Dikey', mirrorH:'Yatay', drawZone:'B\u00f6lge', clearZone:'B\u00f6lgeyi temizle', restrictTitle:'Alan\u0131 s\u0131n\u0131rla', noDrawSave:'Kaydedilecek \u00e7izim yok.', savedPrefix:'Kaydedildi ', projectSaved:'Proje kaydedildi.', invalidProject:'Ge\u00e7ersiz proje dosyas\u0131.', invalidPalette:'Ge\u00e7ersiz palet dosyas\u0131.' },
-  uk: { settings:'\u041d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f', close:'\u0417\u0430\u043a\u0440\u0438\u0442\u0438', project:'\u041f\u0440\u043e\u0454\u043a\u0442', saveProject:'\u0417\u0431\u0435\u0440\u0435\u0433\u0442\u0438 \u043f\u0440\u043e\u0454\u043a\u0442', loadProject:'\u0417\u0430\u0432\u0430\u043d\u0442\u0430\u0436\u0438\u0442\u0438 \u043f\u0440\u043e\u0454\u043a\u0442', export:'\u0415\u043a\u0441\u043f\u043e\u0440\u0442', save:'\u0417\u0431\u0435\u0440\u0435\u0433\u0442\u0438', restrictArea:'\u041e\u0431\u043c\u0435\u0436\u0438\u0442\u0438 \u043e\u0431\u043b\u0430\u0441\u0442\u044c', apply:'\u0417\u0430\u0441\u0442\u043e\u0441\u0443\u0432\u0430\u0442\u0438', ok:'OK', cancel:'\u0421\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438', tool:'\u0406\u043d\u0441\u0442\u0440\u0443\u043c\u0435\u043d\u0442', lmb:'\u041b\u041a\u041c', rmb:'\u041f\u041a\u041c', undo:'\u0421\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438', redo:'\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u0438', clearAll:'\u041e\u0447\u0438\u0441\u0442\u0438\u0442\u0438 \u0432\u0441\u0435', palette:'\u041f\u0430\u043b\u0456\u0442\u0440\u0430', addColor:'\u0414\u043e\u0434\u0430\u0442\u0438 \u043a\u043e\u043b\u0456\u0440', exportPalette:'\u0415\u043a\u0441\u043f\u043e\u0440\u0442 \u043f\u0430\u043b\u0456\u0442\u0440\u0438', importPalette:'\u0406\u043c\u043f\u043e\u0440\u0442 \u043f\u0430\u043b\u0456\u0442\u0440\u0438', paletteJson:'JSON \u043f\u0430\u043b\u0456\u0442\u0440\u0438', copyJson:'\u041a\u043e\u043f\u0456\u044e\u0432\u0430\u0442\u0438 JSON', applyJson:'\u0417\u0430\u0441\u0442\u043e\u0441\u0443\u0432\u0430\u0442\u0438 JSON', colorWheel:'\u041a\u043e\u043b\u0456\u0440\u043d\u0435 \u043a\u043e\u043b\u043e', layers:'\u0428\u0430\u0440\u0438', add:'\u0414\u043e\u0434\u0430\u0442\u0438', del:'\u0412\u0438\u0434\u0430\u043b\u0438\u0442\u0438', rename:'\u041f\u0435\u0440\u0435\u0439\u043c\u0435\u043d\u0443\u0432\u0430\u0442\u0438', up:'\u0412\u0433\u043e\u0440\u0443', down:'\u0412\u043d\u0438\u0437', clearLayer:'\u041e\u0447\u0438\u0441\u0442\u0438\u0442\u0438 \u0448\u0430\u0440', pen:'\u041f\u0435\u0440\u043e', eraser:'\u0413\u0443\u043c\u043a\u0430', fill:'\u0417\u0430\u043b\u0438\u0432\u043a\u0430', line:'\u041b\u0456\u043d\u0456\u044f', rect:'\u041f\u0440\u044f\u043c\u043e\u043a\u0443\u0442.', circle:'\u041a\u043e\u043b\u043e', select:'\u0412\u0438\u0434\u0456\u043b\u0435\u043d\u043d\u044f', pick:'\u041f\u0456\u043f\u0435\u0442\u043a\u0430', pan:'\u0420\u0443\u043a\u0430', grid:'\u0421\u0456\u0442\u043a\u0430', mirror:'\u0414\u0437\u0435\u0440\u043a\u0430\u043b\u043e', mirrorV:'\u0412\u0435\u0440\u0442\u0438\u043a\u0430\u043b\u044c', mirrorH:'\u0413\u043e\u0440\u0438\u0437\u043e\u043d\u0442\u0430\u043b\u044c', drawZone:'\u0417\u043e\u043d\u0430', clearZone:'\u041f\u0440\u0438\u0431\u0440\u0430\u0442\u0438 \u0437\u043e\u043d\u0443', restrictTitle:'\u041e\u0431\u043c\u0435\u0436\u0438\u0442\u0438 \u043e\u0431\u043b\u0430\u0441\u0442\u044c', noDrawSave:'\u041d\u0435\u043c\u0430\u0454 \u043c\u0430\u043b\u044e\u043d\u043a\u0430 \u0434\u043b\u044f \u0437\u0431\u0435\u0440\u0435\u0436\u0435\u043d\u043d\u044f.', savedPrefix:'\u0417\u0431\u0435\u0440\u0435\u0436\u0435\u043d\u043e ', projectSaved:'\u041f\u0440\u043e\u0454\u043a\u0442 \u0437\u0431\u0435\u0440\u0435\u0436\u0435\u043d\u043e.', invalidProject:'\u041d\u0435\u043f\u0440\u0430\u0432\u0438\u043b\u044c\u043d\u0438\u0439 \u0444\u0430\u0439\u043b \u043f\u0440\u043e\u0454\u043a\u0442\u0443.', invalidPalette:'\u041d\u0435\u043f\u0440\u0430\u0432\u0438\u043b\u044c\u043d\u0438\u0439 \u0444\u0430\u0439\u043b \u043f\u0430\u043b\u0456\u0442\u0440\u0438.' },
-  zh: { settings:'\u8bbe\u7f6e', close:'\u5173\u95ed', project:'\u9879\u76ee', saveProject:'\u4fdd\u5b58\u9879\u76ee', loadProject:'\u52a0\u8f7d\u9879\u76ee', export:'\u5bfc\u51fa', save:'\u4fdd\u5b58', restrictArea:'\u9650\u5236\u533a\u57df', apply:'\u5e94\u7528', ok:'\u786e\u5b9a', cancel:'\u53d6\u6d88', tool:'\u5de5\u5177', lmb:'\u5de6\u952e', rmb:'\u53f3\u952e', undo:'\u64a4\u9500', redo:'\u91cd\u505a', clearAll:'\u5168\u90e8\u6e05\u9664', palette:'\u8c03\u8272\u677f', addColor:'\u6dfb\u52a0\u989c\u8272', exportPalette:'\u5bfc\u51fa\u8c03\u8272\u677f', importPalette:'\u5bfc\u5165\u8c03\u8272\u677f', paletteJson:'\u8c03\u8272\u677f JSON', copyJson:'\u590d\u5236 JSON', applyJson:'\u5e94\u7528 JSON', colorWheel:'\u8272\u8f6e', layers:'\u56fe\u5c42', add:'\u6dfb\u52a0', del:'\u5220\u9664', rename:'\u91cd\u547d\u540d', up:'\u4e0a\u79fb', down:'\u4e0b\u79fb', clearLayer:'\u6e05\u7a7a\u56fe\u5c42', pen:'\u753b\u7b14', eraser:'\u6a61\u76ae', fill:'\u586b\u5145', line:'\u76f4\u7ebf', rect:'\u77e9\u5f62', circle:'\u5706\u5f62', select:'\u9009\u62e9', pick:'\u5438\u7ba1', pan:'\u624b\u5f62', grid:'\u7f51\u683c', mirror:'\u955c\u50cf', mirrorV:'\u5782\u76f4', mirrorH:'\u6c34\u5e73', drawZone:'\u533a\u57df', clearZone:'\u6e05\u9664\u533a\u57df', restrictTitle:'\u9650\u5236\u533a\u57df', noDrawSave:'\u6ca1\u6709\u53ef\u4fdd\u5b58\u7684\u5185\u5bb9\u3002', savedPrefix:'\u5df2\u4fdd\u5b58 ', projectSaved:'\u9879\u76ee\u5df2\u4fdd\u5b58\u3002', invalidProject:'\u65e0\u6548\u7684\u9879\u76ee\u6587\u4ef6\u3002', invalidPalette:'\u65e0\u6548\u7684\u8c03\u8272\u677f\u6587\u4ef6\u3002' },
-  ja: { settings:'\u8a2d\u5b9a', close:'\u9589\u3058\u308b', project:'\u30d7\u30ed\u30b8\u30a7\u30af\u30c8', saveProject:'\u30d7\u30ed\u30b8\u30a7\u30af\u30c8\u3092\u4fdd\u5b58', loadProject:'\u30d7\u30ed\u30b8\u30a7\u30af\u30c8\u3092\u8aad\u307f\u8fbc\u3080', export:'\u66f8\u304d\u51fa\u3057', save:'\u4fdd\u5b58', restrictArea:'\u7bc4\u56f2\u3092\u5236\u9650', apply:'\u9069\u7528', ok:'OK', cancel:'\u30ad\u30e3\u30f3\u30bb\u30eb', tool:'\u30c4\u30fc\u30eb', lmb:'\u5de6', rmb:'\u53f3', undo:'\u5143\u306b\u623b\u3059', redo:'\u3084\u308a\u76f4\u3057', clearAll:'\u3059\u3079\u3066\u30af\u30ea\u30a2', palette:'\u30d1\u30ec\u30c3\u30c8', addColor:'\u8272\u3092\u8ffd\u52a0', exportPalette:'\u30d1\u30ec\u30c3\u30c8\u3092\u66f8\u304d\u51fa\u3057', importPalette:'\u30d1\u30ec\u30c3\u30c8\u3092\u8aad\u307f\u8fbc\u307f', paletteJson:'\u30d1\u30ec\u30c3\u30c8 JSON', copyJson:'JSON\u3092\u30b3\u30d4\u30fc', applyJson:'JSON\u3092\u9069\u7528', colorWheel:'\u30ab\u30e9\u30fc\u30db\u30a4\u30fc\u30eb', layers:'\u30ec\u30a4\u30e4\u30fc', add:'\u8ffd\u52a0', del:'\u524a\u9664', rename:'\u540d\u524d\u5909\u66f4', up:'\u4e0a\u3078', down:'\u4e0b\u3078', clearLayer:'\u30ec\u30a4\u30e4\u30fc\u3092\u30af\u30ea\u30a2', pen:'\u30da\u30f3', eraser:'\u6d88\u3057\u30b4\u30e0', fill:'\u5857\u308a\u3064\u3076\u3057', line:'\u7dda', rect:'\u77e9\u5f62', circle:'\u5186', select:'\u9078\u629e', pick:'\u30b9\u30dd\u30a4\u30c8', pan:'\u624b\u306e\u3072\u3089', grid:'\u30b0\u30ea\u30c3\u30c9', mirror:'\u30df\u30e9\u30fc', mirrorV:'\u5782\u76f4', mirrorH:'\u6c34\u5e73', drawZone:'\u30be\u30fc\u30f3', clearZone:'\u30be\u30fc\u30f3\u3092\u89e3\u9664', restrictTitle:'\u7bc4\u56f2\u3092\u5236\u9650', noDrawSave:'\u4fdd\u5b58\u3059\u308b\u5185\u5bb9\u304c\u3042\u308a\u307e\u305b\u3093\u3002', savedPrefix:'\u4fdd\u5b58\u3057\u307e\u3057\u305f ', projectSaved:'\u30d7\u30ed\u30b8\u30a7\u30af\u30c8\u3092\u4fdd\u5b58\u3057\u307e\u3057\u305f\u3002', invalidProject:'\u7121\u52b9\u306a\u30d7\u30ed\u30b8\u30a7\u30af\u30c8\u30d5\u30a1\u30a4\u30eb\u3067\u3059\u3002', invalidPalette:'\u7121\u52b9\u306a\u30d1\u30ec\u30c3\u30c8\u30d5\u30a1\u30a4\u30eb\u3067\u3059\u3002' },
-  ko: { settings:'\uc124\uc815', close:'\ub2eb\uae30', project:'\ud504\ub85c\uc81d\ud2b8', saveProject:'\ud504\ub85c\uc81d\ud2b8 \uc800\uc7a5', loadProject:'\ud504\ub85c\uc81d\ud2b8 \ubd88\ub7ec\uc624\uae30', export:'\ub0b4\ubcf4\ub0b4\uae30', save:'\uc800\uc7a5', restrictArea:'\uc601\uc5ed \uc81c\ud55c', apply:'\uc801\uc6a9', ok:'\ud655\uc778', cancel:'\ucde8\uc18c', tool:'\ub3c4\uad6c', lmb:'\uc67c\ucabd', rmb:'\uc624\ub978\ucabd', undo:'\uc2e4\ud589 \ucde8\uc18c', redo:'\ub2e4\uc2dc \uc2e4\ud589', clearAll:'\uc804\uccb4 \uc9c0\uc6b0\uae30', palette:'\ud314\ub808\ud2b8', addColor:'\uc0c9\uc0c1 \ucd94\uac00', exportPalette:'\ud314\ub808\ud2b8 \ub0b4\ubcf4\ub0b4\uae30', importPalette:'\ud314\ub808\ud2b8 \uac00\uc838\uc624\uae30', paletteJson:'\ud314\ub808\ud2b8 JSON', copyJson:'JSON \ubcf5\uc0ac', applyJson:'JSON \uc801\uc6a9', colorWheel:'\uc0c9\uc0c1\ud73c', layers:'\ub808\uc774\uc5b4', add:'\ucd94\uac00', del:'\uc0ad\uc81c', rename:'\uc774\ub984 \ubcc0\uacbd', up:'\uc704\ub85c', down:'\uc544\ub798\ub85c', clearLayer:'\ub808\uc774\uc5b4 \uc9c0\uc6b0\uae30', pen:'\ud39c', eraser:'\uc9c0\uc6b0\uac1c', fill:'\ucc44\uc6b0\uae30', line:'\uc120', rect:'\uc0ac\uac01\ud615', circle:'\uc6d0', select:'\uc120\ud0dd', pick:'\uc2a4\ud3ec\uc774\ub4dc', pan:'\uc190', grid:'\uaca9\uc790', mirror:'\ub300\uce6d', mirrorV:'\uc218\uc9c1', mirrorH:'\uc218\ud3c9', drawZone:'\uc601\uc5ed', clearZone:'\uc601\uc5ed \uc9c0\uc6b0\uae30', restrictTitle:'\uc601\uc5ed \uc81c\ud55c', noDrawSave:'\uc800\uc7a5\ud560 \uadf8\ub9bc\uc774 \uc5c6\uc2b5\ub2c8\ub2e4.', savedPrefix:'\uc800\uc7a5\ub428 ', projectSaved:'\ud504\ub85c\uc81d\ud2b8\uac00 \uc800\uc7a5\ub418\uc5c8\uc2b5\ub2c8\ub2e4.', invalidProject:'\uc798\ubabb\ub41c \ud504\ub85c\uc81d\ud2b8 \ud30c\uc77c\uc785\ub2c8\ub2e4.', invalidPalette:'\uc798\ubabb\ub41c \ud314\ub808\ud2b8 \ud30c\uc77c\uc785\ub2c8\ub2e4.' }
+  es: { settings:'Ajustes', close:'Cerrar', project:'Proyecto', saveProject:'Guardar proyecto', loadProject:'Cargar proyecto', export:'Exportar', save:'Guardar', restrictArea:'Lienzo anidado', apply:'Aplicar', ok:'OK', cancel:'Cancelar', tool:'Herramienta', lmb:'LMB', rmb:'RMB', undo:'Deshacer', redo:'Rehacer', clearAll:'Borrar todo', palette:'Paleta', addColor:'A\u00f1adir color', exportPalette:'Exportar paleta', importPalette:'Importar paleta', paletteJson:'JSON de paleta', copyJson:'Copiar JSON', applyJson:'Aplicar JSON', colorWheel:'Rueda de color', layers:'Capas', add:'A\u00f1adir', del:'Eliminar', rename:'Renombrar', up:'Subir', down:'Bajar', clearLayer:'Limpiar capa', pen:'L\u00e1piz', eraser:'Borrador', fill:'Relleno', line:'L\u00ednea', rect:'Rect.', circle:'C\u00edrculo', select:'Selecci\u00f3n', pick:'Cuentagotas', pan:'Mano', grid:'Cuadr\u00edcula', mirror:'Espejo', mirrorV:'Vertical', mirrorH:'Horizontal', drawZone:'Zona', clearZone:'Borrar zona', restrictTitle:'Lienzo anidado', noDrawSave:'No hay dibujo para guardar.', savedPrefix:'Guardado ', projectSaved:'Proyecto guardado.', invalidProject:'Archivo de proyecto no v\u00e1lido.', invalidPalette:'Archivo de paleta no v\u00e1lido.' },
+  fr: { settings:'Param\u00e8tres', close:'Fermer', project:'Projet', saveProject:'Enregistrer le projet', loadProject:'Charger le projet', export:'Exporter', save:'Enregistrer', restrictArea:'Canevas imbriqu\u00e9', apply:'Appliquer', ok:'OK', cancel:'Annuler', tool:'Outil', lmb:'LMB', rmb:'RMB', undo:'Annuler', redo:'R\u00e9tablir', clearAll:'Tout effacer', palette:'Palette', addColor:'Ajouter couleur', exportPalette:'Exporter palette', importPalette:'Importer palette', paletteJson:'JSON palette', copyJson:'Copier JSON', applyJson:'Appliquer JSON', colorWheel:'Roue chromatique', layers:'Calques', add:'Ajouter', del:'Supprimer', rename:'Renommer', up:'Haut', down:'Bas', clearLayer:'Vider calque', pen:'Crayon', eraser:'Gomme', fill:'Remplir', line:'Ligne', rect:'Rect.', circle:'Cercle', select:'S\u00e9lection', pick:'Pipette', pan:'Main', grid:'Grille', mirror:'Miroir', mirrorV:'Vertical', mirrorH:'Horizontal', drawZone:'Zone', clearZone:'Effacer zone', restrictTitle:'Canevas imbriqu\u00e9', noDrawSave:'Aucun dessin \u00e0 enregistrer.', savedPrefix:'Enregistr\u00e9 ', projectSaved:'Projet enregistr\u00e9.', invalidProject:'Fichier projet invalide.', invalidPalette:'Fichier palette invalide.' },
+  de: { settings:'Einstellungen', close:'Schlie\u00dfen', project:'Projekt', saveProject:'Projekt speichern', loadProject:'Projekt laden', export:'Export', save:'Speichern', restrictArea:'Eingebettete Leinwand', apply:'Anwenden', ok:'OK', cancel:'Abbrechen', tool:'Werkzeug', lmb:'LMT', rmb:'RMT', undo:'R\u00fcckg\u00e4ngig', redo:'Wiederholen', clearAll:'Alles l\u00f6schen', palette:'Palette', addColor:'Farbe hinzuf\u00fcgen', exportPalette:'Palette exportieren', importPalette:'Palette importieren', paletteJson:'Palette JSON', copyJson:'JSON kopieren', applyJson:'JSON anwenden', colorWheel:'Farbrad', layers:'Ebenen', add:'Hinzuf\u00fcgen', del:'L\u00f6schen', rename:'Umbenennen', up:'Hoch', down:'Runter', clearLayer:'Ebene leeren', pen:'Stift', eraser:'Radierer', fill:'F\u00fcllen', line:'Linie', rect:'Rechteck', circle:'Kreis', select:'Auswahl', pick:'Pipette', pan:'Hand', grid:'Raster', mirror:'Spiegeln', mirrorV:'Vertikal', mirrorH:'Horizontal', drawZone:'Zone', clearZone:'Zone l\u00f6schen', restrictTitle:'Eingebettete Leinwand', noDrawSave:'Keine Zeichnung zum Speichern.', savedPrefix:'Gespeichert ', projectSaved:'Projekt gespeichert.', invalidProject:'Ung\u00fcltige Projektdatei.', invalidPalette:'Ung\u00fcltige Palettendatei.' },
+  pt: { settings:'Configura\u00e7\u00f5es', close:'Fechar', project:'Projeto', saveProject:'Salvar projeto', loadProject:'Carregar projeto', export:'Exportar', save:'Salvar', restrictArea:'Tela aninhada', apply:'Aplicar', ok:'OK', cancel:'Cancelar', tool:'Ferramenta', lmb:'LMB', rmb:'RMB', undo:'Desfazer', redo:'Refazer', clearAll:'Limpar tudo', palette:'Paleta', addColor:'Adicionar cor', exportPalette:'Exportar paleta', importPalette:'Importar paleta', paletteJson:'JSON da paleta', copyJson:'Copiar JSON', applyJson:'Aplicar JSON', colorWheel:'Roda de cores', layers:'Camadas', add:'Adicionar', del:'Excluir', rename:'Renomear', up:'Cima', down:'Baixo', clearLayer:'Limpar camada', pen:'Caneta', eraser:'Borracha', fill:'Preencher', line:'Linha', rect:'Ret\u00e2ngulo', circle:'C\u00edrculo', select:'Sele\u00e7\u00e3o', pick:'Conta-gotas', pan:'M\u00e3o', grid:'Grade', mirror:'Espelho', mirrorV:'Vertical', mirrorH:'Horizontal', drawZone:'Zona', clearZone:'Limpar zona', restrictTitle:'Tela aninhada', noDrawSave:'Nada para salvar.', savedPrefix:'Salvo ', projectSaved:'Projeto salvo.', invalidProject:'Arquivo de projeto inv\u00e1lido.', invalidPalette:'Arquivo de paleta inv\u00e1lido.' },
+  it: { settings:'Impostazioni', close:'Chiudi', project:'Progetto', saveProject:'Salva progetto', loadProject:'Carica progetto', export:'Esporta', save:'Salva', restrictArea:'Tela nidificata', apply:'Applica', ok:'OK', cancel:'Annulla', tool:'Strumento', lmb:'LMB', rmb:'RMB', undo:'Annulla', redo:'Ripeti', clearAll:'Cancella tutto', palette:'Palette', addColor:'Aggiungi colore', exportPalette:'Esporta palette', importPalette:'Importa palette', paletteJson:'JSON palette', copyJson:'Copia JSON', applyJson:'Applica JSON', colorWheel:'Ruota colori', layers:'Livelli', add:'Aggiungi', del:'Elimina', rename:'Rinomina', up:'Su', down:'Gi\u00f9', clearLayer:'Pulisci livello', pen:'Penna', eraser:'Gomma', fill:'Riempi', line:'Linea', rect:'Rett.', circle:'Cerchio', select:'Selezione', pick:'Contagocce', pan:'Mano', grid:'Griglia', mirror:'Specchio', mirrorV:'Verticale', mirrorH:'Orizzontale', drawZone:'Zona', clearZone:'Pulisci zona', restrictTitle:'Tela nidificata', noDrawSave:'Niente da salvare.', savedPrefix:'Salvato ', projectSaved:'Progetto salvato.', invalidProject:'File progetto non valido.', invalidPalette:'File palette non valido.' },
+  pl: { settings:'Ustawienia', close:'Zamknij', project:'Projekt', saveProject:'Zapisz projekt', loadProject:'Wczytaj projekt', export:'Eksport', save:'Zapisz', restrictArea:'Zagnie\u017cd\u017cone p\u0142\u00f3tno', apply:'Zastosuj', ok:'OK', cancel:'Anuluj', tool:'Narz\u0119dzie', lmb:'LPM', rmb:'PPM', undo:'Cofnij', redo:'Pon\u00f3w', clearAll:'Wyczy\u015b\u0107 wszystko', palette:'Paleta', addColor:'Dodaj kolor', exportPalette:'Eksport palety', importPalette:'Import palety', paletteJson:'JSON palety', copyJson:'Kopiuj JSON', applyJson:'Zastosuj JSON', colorWheel:'Ko\u0142o kolor\u00f3w', layers:'Warstwy', add:'Dodaj', del:'Usu\u0144', rename:'Zmie\u0144 nazw\u0119', up:'G\u00f3ra', down:'D\u00f3\u0142', clearLayer:'Wyczy\u015b\u0107 warstw\u0119', pen:'Pi\u00f3ro', eraser:'Gumka', fill:'Wype\u0142nij', line:'Linia', rect:'Prostok\u0105t', circle:'Okr\u0105g', select:'Zaznacz', pick:'Pipeta', pan:'R\u0119ka', grid:'Siatka', mirror:'Lustro', mirrorV:'Pionowo', mirrorH:'Poziomo', drawZone:'Strefa', clearZone:'Usu\u0144 stref\u0119', restrictTitle:'Zagnie\u017cd\u017cone p\u0142\u00f3tno', noDrawSave:'Brak rysunku do zapisania.', savedPrefix:'Zapisano ', projectSaved:'Projekt zapisany.', invalidProject:'Nieprawid\u0142owy plik projektu.', invalidPalette:'Nieprawid\u0142owy plik palety.' },
+  tr: { settings:'Ayarlar', close:'Kapat', project:'Proje', saveProject:'Projeyi kaydet', loadProject:'Proje y\u00fckle', export:'D\u0131\u015fa aktar', save:'Kaydet', restrictArea:'\u0130\u00e7 i\u00e7e tuval', apply:'Uygula', ok:'Tamam', cancel:'\u0130ptal', tool:'Ara\u00e7', lmb:'Sol', rmb:'Sa\u011f', undo:'Geri al', redo:'Yinele', clearAll:'T\u00fcm\u00fcn\u00fc temizle', palette:'Palet', addColor:'Renk ekle', exportPalette:'Paleti d\u0131\u015fa aktar', importPalette:'Paleti i\u00e7e aktar', paletteJson:'Palet JSON', copyJson:'JSON kopyala', applyJson:'JSON uygula', colorWheel:'Renk tekeri', layers:'Katmanlar', add:'Ekle', del:'Sil', rename:'Yeniden adland\u0131r', up:'Yukar\u0131', down:'A\u015fa\u011f\u0131', clearLayer:'Katman\u0131 temizle', pen:'Kalem', eraser:'Silgi', fill:'Doldur', line:'\u00c7izgi', rect:'Dikd\u00f6rtgen', circle:'Daire', select:'Se\u00e7im', pick:'Damlal\u0131k', pan:'El', grid:'Izgara', mirror:'Ayna', mirrorV:'Dikey', mirrorH:'Yatay', drawZone:'B\u00f6lge', clearZone:'B\u00f6lgeyi temizle', restrictTitle:'\u0130\u00e7 i\u00e7e tuval', noDrawSave:'Kaydedilecek \u00e7izim yok.', savedPrefix:'Kaydedildi ', projectSaved:'Proje kaydedildi.', invalidProject:'Ge\u00e7ersiz proje dosyas\u0131.', invalidPalette:'Ge\u00e7ersiz palet dosyas\u0131.' },
+  uk: { settings:'\u041d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f', close:'\u0417\u0430\u043a\u0440\u0438\u0442\u0438', project:'\u041f\u0440\u043e\u0454\u043a\u0442', saveProject:'\u0417\u0431\u0435\u0440\u0435\u0433\u0442\u0438 \u043f\u0440\u043e\u0454\u043a\u0442', loadProject:'\u0417\u0430\u0432\u0430\u043d\u0442\u0430\u0436\u0438\u0442\u0438 \u043f\u0440\u043e\u0454\u043a\u0442', export:'\u0415\u043a\u0441\u043f\u043e\u0440\u0442', save:'\u0417\u0431\u0435\u0440\u0435\u0433\u0442\u0438', restrictArea:'\u0412\u043a\u043b\u0430\u0434\u0435\u043d\u0435 \u043f\u043e\u043b\u043e\u0442\u043d\u043e', apply:'\u0417\u0430\u0441\u0442\u043e\u0441\u0443\u0432\u0430\u0442\u0438', ok:'OK', cancel:'\u0421\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438', tool:'\u0406\u043d\u0441\u0442\u0440\u0443\u043c\u0435\u043d\u0442', lmb:'\u041b\u041a\u041c', rmb:'\u041f\u041a\u041c', undo:'\u0421\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438', redo:'\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u0438', clearAll:'\u041e\u0447\u0438\u0441\u0442\u0438\u0442\u0438 \u0432\u0441\u0435', palette:'\u041f\u0430\u043b\u0456\u0442\u0440\u0430', addColor:'\u0414\u043e\u0434\u0430\u0442\u0438 \u043a\u043e\u043b\u0456\u0440', exportPalette:'\u0415\u043a\u0441\u043f\u043e\u0440\u0442 \u043f\u0430\u043b\u0456\u0442\u0440\u0438', importPalette:'\u0406\u043c\u043f\u043e\u0440\u0442 \u043f\u0430\u043b\u0456\u0442\u0440\u0438', paletteJson:'JSON \u043f\u0430\u043b\u0456\u0442\u0440\u0438', copyJson:'\u041a\u043e\u043f\u0456\u044e\u0432\u0430\u0442\u0438 JSON', applyJson:'\u0417\u0430\u0441\u0442\u043e\u0441\u0443\u0432\u0430\u0442\u0438 JSON', colorWheel:'\u041a\u043e\u043b\u0456\u0440\u043d\u0435 \u043a\u043e\u043b\u043e', layers:'\u0428\u0430\u0440\u0438', add:'\u0414\u043e\u0434\u0430\u0442\u0438', del:'\u0412\u0438\u0434\u0430\u043b\u0438\u0442\u0438', rename:'\u041f\u0435\u0440\u0435\u0439\u043c\u0435\u043d\u0443\u0432\u0430\u0442\u0438', up:'\u0412\u0433\u043e\u0440\u0443', down:'\u0412\u043d\u0438\u0437', clearLayer:'\u041e\u0447\u0438\u0441\u0442\u0438\u0442\u0438 \u0448\u0430\u0440', pen:'\u041f\u0435\u0440\u043e', eraser:'\u0413\u0443\u043c\u043a\u0430', fill:'\u0417\u0430\u043b\u0438\u0432\u043a\u0430', line:'\u041b\u0456\u043d\u0456\u044f', rect:'\u041f\u0440\u044f\u043c\u043e\u043a\u0443\u0442.', circle:'\u041a\u043e\u043b\u043e', select:'\u0412\u0438\u0434\u0456\u043b\u0435\u043d\u043d\u044f', pick:'\u041f\u0456\u043f\u0435\u0442\u043a\u0430', pan:'\u0420\u0443\u043a\u0430', grid:'\u0421\u0456\u0442\u043a\u0430', mirror:'\u0414\u0437\u0435\u0440\u043a\u0430\u043b\u043e', mirrorV:'\u0412\u0435\u0440\u0442\u0438\u043a\u0430\u043b\u044c', mirrorH:'\u0413\u043e\u0440\u0438\u0437\u043e\u043d\u0442\u0430\u043b\u044c', drawZone:'\u0417\u043e\u043d\u0430', clearZone:'\u041f\u0440\u0438\u0431\u0440\u0430\u0442\u0438 \u0437\u043e\u043d\u0443', restrictTitle:'\u0412\u043a\u043b\u0430\u0434\u0435\u043d\u0435 \u043f\u043e\u043b\u043e\u0442\u043d\u043e', noDrawSave:'\u041d\u0435\u043c\u0430\u0454 \u043c\u0430\u043b\u044e\u043d\u043a\u0430 \u0434\u043b\u044f \u0437\u0431\u0435\u0440\u0435\u0436\u0435\u043d\u043d\u044f.', savedPrefix:'\u0417\u0431\u0435\u0440\u0435\u0436\u0435\u043d\u043e ', projectSaved:'\u041f\u0440\u043e\u0454\u043a\u0442 \u0437\u0431\u0435\u0440\u0435\u0436\u0435\u043d\u043e.', invalidProject:'\u041d\u0435\u043f\u0440\u0430\u0432\u0438\u043b\u044c\u043d\u0438\u0439 \u0444\u0430\u0439\u043b \u043f\u0440\u043e\u0454\u043a\u0442\u0443.', invalidPalette:'\u041d\u0435\u043f\u0440\u0430\u0432\u0438\u043b\u044c\u043d\u0438\u0439 \u0444\u0430\u0439\u043b \u043f\u0430\u043b\u0456\u0442\u0440\u0438.' },
+  zh: { settings:'\u8bbe\u7f6e', close:'\u5173\u95ed', project:'\u9879\u76ee', saveProject:'\u4fdd\u5b58\u9879\u76ee', loadProject:'\u52a0\u8f7d\u9879\u76ee', export:'\u5bfc\u51fa', save:'\u4fdd\u5b58', restrictArea:'\u5d4c\u5957\u753b\u5e03', apply:'\u5e94\u7528', ok:'\u786e\u5b9a', cancel:'\u53d6\u6d88', tool:'\u5de5\u5177', lmb:'\u5de6\u952e', rmb:'\u53f3\u952e', undo:'\u64a4\u9500', redo:'\u91cd\u505a', clearAll:'\u5168\u90e8\u6e05\u9664', palette:'\u8c03\u8272\u677f', addColor:'\u6dfb\u52a0\u989c\u8272', exportPalette:'\u5bfc\u51fa\u8c03\u8272\u677f', importPalette:'\u5bfc\u5165\u8c03\u8272\u677f', paletteJson:'\u8c03\u8272\u677f JSON', copyJson:'\u590d\u5236 JSON', applyJson:'\u5e94\u7528 JSON', colorWheel:'\u8272\u8f6e', layers:'\u56fe\u5c42', add:'\u6dfb\u52a0', del:'\u5220\u9664', rename:'\u91cd\u547d\u540d', up:'\u4e0a\u79fb', down:'\u4e0b\u79fb', clearLayer:'\u6e05\u7a7a\u56fe\u5c42', pen:'\u753b\u7b14', eraser:'\u6a61\u76ae', fill:'\u586b\u5145', line:'\u76f4\u7ebf', rect:'\u77e9\u5f62', circle:'\u5706\u5f62', select:'\u9009\u62e9', pick:'\u5438\u7ba1', pan:'\u624b\u5f62', grid:'\u7f51\u683c', mirror:'\u955c\u50cf', mirrorV:'\u5782\u76f4', mirrorH:'\u6c34\u5e73', drawZone:'\u533a\u57df', clearZone:'\u6e05\u9664\u533a\u57df', restrictTitle:'\u5d4c\u5957\u753b\u5e03', noDrawSave:'\u6ca1\u6709\u53ef\u4fdd\u5b58\u7684\u5185\u5bb9\u3002', savedPrefix:'\u5df2\u4fdd\u5b58 ', projectSaved:'\u9879\u76ee\u5df2\u4fdd\u5b58\u3002', invalidProject:'\u65e0\u6548\u7684\u9879\u76ee\u6587\u4ef6\u3002', invalidPalette:'\u65e0\u6548\u7684\u8c03\u8272\u677f\u6587\u4ef6\u3002' },
+  ja: { settings:'\u8a2d\u5b9a', close:'\u9589\u3058\u308b', project:'\u30d7\u30ed\u30b8\u30a7\u30af\u30c8', saveProject:'\u30d7\u30ed\u30b8\u30a7\u30af\u30c8\u3092\u4fdd\u5b58', loadProject:'\u30d7\u30ed\u30b8\u30a7\u30af\u30c8\u3092\u8aad\u307f\u8fbc\u3080', export:'\u66f8\u304d\u51fa\u3057', save:'\u4fdd\u5b58', restrictArea:'\u30cd\u30b9\u30c8\u30ad\u30e3\u30f3\u30d0\u30b9', apply:'\u9069\u7528', ok:'OK', cancel:'\u30ad\u30e3\u30f3\u30bb\u30eb', tool:'\u30c4\u30fc\u30eb', lmb:'\u5de6', rmb:'\u53f3', undo:'\u5143\u306b\u623b\u3059', redo:'\u3084\u308a\u76f4\u3057', clearAll:'\u3059\u3079\u3066\u30af\u30ea\u30a2', palette:'\u30d1\u30ec\u30c3\u30c8', addColor:'\u8272\u3092\u8ffd\u52a0', exportPalette:'\u30d1\u30ec\u30c3\u30c8\u3092\u66f8\u304d\u51fa\u3057', importPalette:'\u30d1\u30ec\u30c3\u30c8\u3092\u8aad\u307f\u8fbc\u307f', paletteJson:'\u30d1\u30ec\u30c3\u30c8 JSON', copyJson:'JSON\u3092\u30b3\u30d4\u30fc', applyJson:'JSON\u3092\u9069\u7528', colorWheel:'\u30ab\u30e9\u30fc\u30db\u30a4\u30fc\u30eb', layers:'\u30ec\u30a4\u30e4\u30fc', add:'\u8ffd\u52a0', del:'\u524a\u9664', rename:'\u540d\u524d\u5909\u66f4', up:'\u4e0a\u3078', down:'\u4e0b\u3078', clearLayer:'\u30ec\u30a4\u30e4\u30fc\u3092\u30af\u30ea\u30a2', pen:'\u30da\u30f3', eraser:'\u6d88\u3057\u30b4\u30e0', fill:'\u5857\u308a\u3064\u3076\u3057', line:'\u7dda', rect:'\u77e9\u5f62', circle:'\u5186', select:'\u9078\u629e', pick:'\u30b9\u30dd\u30a4\u30c8', pan:'\u624b\u306e\u3072\u3089', grid:'\u30b0\u30ea\u30c3\u30c9', mirror:'\u30df\u30e9\u30fc', mirrorV:'\u5782\u76f4', mirrorH:'\u6c34\u5e73', drawZone:'\u30be\u30fc\u30f3', clearZone:'\u30be\u30fc\u30f3\u3092\u89e3\u9664', restrictTitle:'\u30cd\u30b9\u30c8\u30ad\u30e3\u30f3\u30d0\u30b9', noDrawSave:'\u4fdd\u5b58\u3059\u308b\u5185\u5bb9\u304c\u3042\u308a\u307e\u305b\u3093\u3002', savedPrefix:'\u4fdd\u5b58\u3057\u307e\u3057\u305f ', projectSaved:'\u30d7\u30ed\u30b8\u30a7\u30af\u30c8\u3092\u4fdd\u5b58\u3057\u307e\u3057\u305f\u3002', invalidProject:'\u7121\u52b9\u306a\u30d7\u30ed\u30b8\u30a7\u30af\u30c8\u30d5\u30a1\u30a4\u30eb\u3067\u3059\u3002', invalidPalette:'\u7121\u52b9\u306a\u30d1\u30ec\u30c3\u30c8\u30d5\u30a1\u30a4\u30eb\u3067\u3059\u3002' },
+  ko: { settings:'\uc124\uc815', close:'\ub2eb\uae30', project:'\ud504\ub85c\uc81d\ud2b8', saveProject:'\ud504\ub85c\uc81d\ud2b8 \uc800\uc7a5', loadProject:'\ud504\ub85c\uc81d\ud2b8 \ubd88\ub7ec\uc624\uae30', export:'\ub0b4\ubcf4\ub0b4\uae30', save:'\uc800\uc7a5', restrictArea:'\uc911\ucca9 \uce94\ubc84\uc2a4', apply:'\uc801\uc6a9', ok:'\ud655\uc778', cancel:'\ucde8\uc18c', tool:'\ub3c4\uad6c', lmb:'\uc67c\ucabd', rmb:'\uc624\ub978\ucabd', undo:'\uc2e4\ud589 \ucde8\uc18c', redo:'\ub2e4\uc2dc \uc2e4\ud589', clearAll:'\uc804\uccb4 \uc9c0\uc6b0\uae30', palette:'\ud314\ub808\ud2b8', addColor:'\uc0c9\uc0c1 \ucd94\uac00', exportPalette:'\ud314\ub808\ud2b8 \ub0b4\ubcf4\ub0b4\uae30', importPalette:'\ud314\ub808\ud2b8 \uac00\uc838\uc624\uae30', paletteJson:'\ud314\ub808\ud2b8 JSON', copyJson:'JSON \ubcf5\uc0ac', applyJson:'JSON \uc801\uc6a9', colorWheel:'\uc0c9\uc0c1\ud73c', layers:'\ub808\uc774\uc5b4', add:'\ucd94\uac00', del:'\uc0ad\uc81c', rename:'\uc774\ub984 \ubcc0\uacbd', up:'\uc704\ub85c', down:'\uc544\ub798\ub85c', clearLayer:'\ub808\uc774\uc5b4 \uc9c0\uc6b0\uae30', pen:'\ud39c', eraser:'\uc9c0\uc6b0\uac1c', fill:'\ucc44\uc6b0\uae30', line:'\uc120', rect:'\uc0ac\uac01\ud615', circle:'\uc6d0', select:'\uc120\ud0dd', pick:'\uc2a4\ud3ec\uc774\ub4dc', pan:'\uc190', grid:'\uaca9\uc790', mirror:'\ub300\uce6d', mirrorV:'\uc218\uc9c1', mirrorH:'\uc218\ud3c9', drawZone:'\uc601\uc5ed', clearZone:'\uc601\uc5ed \uc9c0\uc6b0\uae30', restrictTitle:'\uc911\ucca9 \uce94\ubc84\uc2a4', noDrawSave:'\uc800\uc7a5\ud560 \uadf8\ub9bc\uc774 \uc5c6\uc2b5\ub2c8\ub2e4.', savedPrefix:'\uc800\uc7a5\ub428 ', projectSaved:'\ud504\ub85c\uc81d\ud2b8\uac00 \uc800\uc7a5\ub418\uc5c8\uc2b5\ub2c8\ub2e4.', invalidProject:'\uc798\ubabb\ub41c \ud504\ub85c\uc81d\ud2b8 \ud30c\uc77c\uc785\ub2c8\ub2e4.', invalidPalette:'\uc798\ubabb\ub41c \ud314\ub808\ud2b8 \ud30c\uc77c\uc785\ub2c8\ub2e4.' }
 };
 function detectLang(){
   const supported = ['en','ru','es','fr','de','pt','it','pl','tr','uk','zh','ja','ko'];
@@ -1161,7 +1163,7 @@ function detectLang(){
   }
   return 'en';
 }
-let lang = localStorage.getItem('pixelgrid_lang') || detectLang();
+let lang = localStorage.getItem('bisecta_lang') || localStorage.getItem('pixelgrid_lang') || detectLang();
 function t(key){ return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key; }
 function setBtnLabel(btn, text){
   if(!btn) return;
@@ -1320,7 +1322,7 @@ function syncCursorStyleUi(){
 if(cursorStyleSelect){
   cursorStyleSelect.addEventListener('change', ()=>{
     cursorStyle = cursorStyleSelect.value || 'frame';
-    localStorage.setItem('pixelgrid_cursor_style', cursorStyle);
+    localStorage.setItem('bisecta_cursor_style', cursorStyle);
     updateCanvasCursor();
     draw();
   });
@@ -1733,13 +1735,15 @@ view.addEventListener('pointermove', e=>{
       restrictArea.w = Math.max(1, Math.round(rw)); restrictArea.h = Math.max(1, Math.round(rh));
       restrictW.value = restrictArea.w; restrictH.value = restrictArea.h;
       restrictW2.value = restrictArea.w; restrictH2.value = restrictArea.h;
-      draw(); return;
+      positionRestrictOverlay();
+      baseDirty = true; draw(); return;
     } else {
       const dx = hoverCell.x - restrictDrag.start.x;
       const dy = hoverCell.y - restrictDrag.start.y;
       restrictArea.x = restrictDrag.origX + dx;
       restrictArea.y = restrictDrag.origY + dy;
-      draw(); return;
+      positionRestrictOverlay();
+      baseDirty = true; draw(); return;
     }
   }
   if(restrictArea && restrictArea.editing && !panning){
@@ -1937,6 +1941,14 @@ function redo(){
 
 
 window.addEventListener('keydown', e=>{
+  if(e.key === 'Enter' && restrictArea && restrictArea.editing && settingsModal.style.display!=='flex'){
+    const tag = ((e.target && e.target.tagName) || '').toLowerCase();
+    if(tag !== 'textarea' && !(e.target && e.target.isContentEditable)){
+      e.preventDefault();
+      restrictOkBtn.click();
+      return;
+    }
+  }
   if(e.code==='Space'){ spaceDown=true; if(!drawing) view.style.cursor='grab'; }
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); }
   if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==='y' || (e.shiftKey && e.key.toLowerCase()==='z'))){ e.preventDefault(); redo(); }
@@ -2032,8 +2044,15 @@ mirrorZoneClearBtn.addEventListener('click', ()=>{
 
 restrictBtn.addEventListener('click', ()=>{
   if(restrictArea && restrictArea.active && !restrictArea.editing){
-    // toggle off
-    restrictArea=null; restrictBtn.classList.remove('active'); restrictPanel.style.display='none'; restrictOverlay.style.display='none'; clampView(); baseDirty=true; draw(true); return;
+    // enter edit mode for active nested canvas
+    restrictArea.editing=true; restrictArea.active=false;
+    restrictPanel.style.display='block'; restrictOverlay.style.display='block';
+    restrictBtn.classList.add('active');
+    restrictW.value = restrictArea.w; restrictH.value = restrictArea.h;
+    restrictW2.value = restrictArea.w; restrictH2.value = restrictArea.h;
+    view.style.cursor='default';
+    baseDirty=true; draw(true);
+    return;
   }
   if(restrictPanel.style.display==='none' || (restrictArea && restrictArea.active)){
     restrictPanel.style.display='block';
@@ -2046,7 +2065,7 @@ restrictBtn.addEventListener('click', ()=>{
     restrictW.value = restrictArea.w; restrictH.value = restrictArea.h;
     restrictW2.value = restrictArea.w; restrictH2.value = restrictArea.h;
     view.style.cursor = 'default';
-    draw();
+    baseDirty=true; draw(true);
   } else {
     restrictPanel.style.display='none';
     restrictOverlay.style.display='none';
@@ -2068,7 +2087,7 @@ function syncRestrictInputs(src){
   const cy = restrictArea.y + restrictArea.h/2;
   restrictArea.w=wv; restrictArea.h=hv; restrictArea.x=cx-wv/2; restrictArea.y=cy-hv/2;
   restrictArea.editing=true;
-  draw();
+  baseDirty = true; draw();
 }
 restrictW.addEventListener('input', ()=>syncRestrictInputs('side'));
 restrictH.addEventListener('input', ()=>syncRestrictInputs('side'));
@@ -2132,7 +2151,7 @@ saveBtn.addEventListener('click', async ()=>{
   const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000); status.textContent=`Saved ${b.width}x${b.height} ${ext.toUpperCase()}`;
 });
 
-saveProjectBtn.addEventListener('click', ()=>{ const data={version:2,layers,activeLayerId,nextLayerId,palette,scale,offsetX,offsetY,restrictArea}; const blob=new Blob([JSON.stringify(data)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='pixelgrid-project.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href); });
+saveProjectBtn.addEventListener('click', ()=>{ const data={version:2,layers,activeLayerId,nextLayerId,palette,scale,offsetX,offsetY,restrictArea}; const blob=new Blob([JSON.stringify(data)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='bisecta-project.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href); });
 loadProjectInput.addEventListener('change', async (e)=>{ const file=e.target.files&&e.target.files[0]; if(!file) return; try{ const data=JSON.parse(await file.text()); if(!Array.isArray(data.layers)) throw new Error('Invalid project'); layers=data.layers; activeLayerId=data.activeLayerId||layers[0].id; nextLayerId=data.nextLayerId||(Math.max(...layers.map(l=>l.id))+1); if(Array.isArray(data.palette)) palette=data.palette; if(typeof data.scale==='number') scale=data.scale; if(typeof data.offsetX==='number') offsetX=data.offsetX; if(typeof data.offsetY==='number') offsetY=data.offsetY;if(data.restrictArea && typeof data.restrictArea.w==='number'){ restrictArea = {x:data.restrictArea.x||0,y:data.restrictArea.y||0,w:data.restrictArea.w,h:data.restrictArea.h,active:!!data.restrictArea.active,editing:false}; restrictBtn.classList.toggle('active', !!restrictArea.active); restrictW.value=restrictArea.w; restrictH.value=restrictArea.h; } else { restrictArea=null; restrictBtn.classList.remove('active'); restrictPanel.style.display='none'; }
 undoStack=[]; buildPalette(); renderLayers(); draw(); }catch(err){ alert((lang==='ru'?'Не удалось загрузить проект: ':'Could not load project: ')+err.message);} loadProjectInput.value=''; });
 
@@ -2202,14 +2221,15 @@ bindResetBtn.addEventListener('click', ()=>{
   captureAction = null;
   renderBindList();
 });
-langSelect.addEventListener('change', ()=>{ lang = langSelect.value; localStorage.setItem('pixelgrid_lang', lang); applyLang(); });
+langSelect.addEventListener('change', ()=>{ lang = langSelect.value; localStorage.setItem('bisecta_lang', lang); applyLang(); });
 
 buildPalette(); renderLayers(); syncWheelFromColor(currentColor);
 let didInitialCenter = false;
-// Show restrict options on launch (not active by default)
+// Show restrict options on launch (placement/edit mode; drawing blocked until confirmed)
 restrictPanel.style.display = 'block';
-restrictArea = {x:-Math.floor(Number(restrictW.value||1024)/2), y:-Math.floor(Number(restrictH.value||1024)/2), w:Number(restrictW.value||1024), h:Number(restrictH.value||1024), active:false, editing:false};
+restrictArea = {x:-Math.floor(Number(restrictW.value||1024)/2), y:-Math.floor(Number(restrictH.value||1024)/2), w:Number(restrictW.value||1024), h:Number(restrictH.value||1024), active:false, editing:true};
 restrictOverlay.style.display = 'block';
+restrictBtn.classList.add('active');
 positionRestrictOverlay();
 let userPanned = false;
 let lastViewW = 0, lastViewH = 0;
@@ -2223,7 +2243,7 @@ function ensureInitialLayout(force=false){
   resize();
   if(!userPanned) {
     // on first launch, fit the restrict preview if present
-    if(restrictArea && !restrictArea.active){
+    if(restrictArea){
       const pad = 80;
       const fit = Math.min((r.width - pad) / restrictArea.w, (r.height - pad) / restrictArea.h);
       if(isFinite(fit) && fit > 0) scale = Math.max(0.05, Math.min(64, fit));
