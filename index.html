@@ -32,7 +32,7 @@
     #wheel { display:block; width:200px; height:200px; border-radius:50%; cursor:crosshair; margin: 6px auto; touch-action:none; }
     #valSlider { width:100%; margin-top:6px; }
     .color-readout { font-size:12px; color:#cfd5df; display:flex; justify-content:space-between; align-items:center; margin-top:4px; }
-    #view { display:block; width:100%; height:100%; background:#bfbfbf; cursor:crosshair; touch-action:none; -ms-touch-action:none; user-select:none; -webkit-user-select:none; }
+    #view { display:block; width:100%; height:100%; background:#bfbfbf; cursor:none; touch-action:none; -ms-touch-action:none; user-select:none; -webkit-user-select:none; }
     .status { position:absolute; left:10px; bottom:46px; background:rgba(0,0,0,0.55); color:#fff; padding:10px 12px; border-radius:8px; font-size:12px; pointer-events:none; white-space:pre-line; min-width: 140px; line-height: 1.6; }
     @media (max-width: 980px) {
       body { overflow:auto; }
@@ -76,7 +76,6 @@
       <button id="panToggle" class="toolbtn" type="button" title="Pan mode (touch)"><svg viewBox="0 0 24 24"><path d="M7 11V5a1 1 0 0 1 2 0v6"/><path d="M9 11V4a1 1 0 0 1 2 0v7"/><path d="M11 11V5a1 1 0 0 1 2 0v6"/><path d="M13 11V7a1 1 0 0 1 2 0v7l2 2v-2a1 1 0 0 1 2 0v3c0 2-2 4-4 4H9c-2 0-3-1-4-3l-2-4 2-1 2 1"/></svg>Hand</button>
     </div>
     <div class="group">
-      <button id="gridToggle" class="active toolbtn" type="button"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M10 4v16M16 4v16M4 10h16M4 16h16"/></svg>Grid</button>
       <div style="position:relative;display:inline-flex;align-items:center;gap:4px;">
         <div style="display:inline-flex;align-items:stretch;">
           <button id="mirrorToggle" class="toolbtn" type="button" style="border-top-right-radius:0;border-bottom-right-radius:0;"><svg viewBox="0 0 24 24"><path d="M12 4v16"/><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/></svg>Mirror</button>
@@ -100,26 +99,27 @@
       <span id="topHint" class="small" style="font-size:12px;color:#aab2bf;">Wheel: zoom (in=finer, out=bigger). Space+drag pan.</span>
     </div>
     <div class="group" style="margin-left:auto;">
+      <button id="gridToggle" class="active toolbtn" type="button"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M10 4v16M16 4v16M4 10h16M4 16h16"/></svg>Grid</button>
       <button id="swapColorsBtn" type="button" title="Swap primary/secondary colors" style="display:inline-flex;align-items:center;gap:6px;">
         <span id="swapPrimaryDot" style="width:12px;height:12px;border-radius:3px;border:1px solid #888;background:#ff4d6d;display:inline-block;"></span>
         <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><path d="M7 16l-4-4 4-4"/><path d="M3 12h18"/><path d="M17 8l4 4-4 4"/></svg>
         <span id="swapSecondaryDot" style="width:12px;height:12px;border-radius:3px;border:1px solid #888;background:#ffffff;display:inline-block;"></span>
       </button>
       <button id="settingsBtn" type="button" title="Settings">Settings</button>
-      <select id="langSelect" title="Language" style="min-width:110px;">
-        <option value="en">English</option>
-        <option value="ru">???????</option>
-        <option value="es">Espa?ol</option>
-        <option value="fr">Fran?ais</option>
-        <option value="de">Deutsch</option>
-        <option value="pt">Portugu?s</option>
-        <option value="it">Italiano</option>
-        <option value="pl">Polski</option>
-        <option value="tr">T?rk?e</option>
-        <option value="uk">??????????</option>
-        <option value="zh">??</option>
-        <option value="ja">???</option>
-        <option value="ko">???</option>
+      <select id="langSelect" title="Language" style="width:52px;min-width:52px;padding:6px 2px;text-align:center;text-align-last:center;font-size:12px;">
+        <option value="en" title="English">EN</option>
+        <option value="ru" title="???????">RU</option>
+        <option value="es" title="Espa?ol">ES</option>
+        <option value="fr" title="Fran?ais">FR</option>
+        <option value="de" title="Deutsch">DE</option>
+        <option value="pt" title="Portugu?s">PT</option>
+        <option value="it" title="Italiano">IT</option>
+        <option value="pl" title="Polski">PL</option>
+        <option value="tr" title="T?rk?e">TR</option>
+        <option value="uk" title="??????????">UK</option>
+        <option value="zh" title="??">ZH</option>
+        <option value="ja" title="???">JA</option>
+        <option value="ko" title="???">KO</option>
       </select>
     </div>
   </div>
@@ -127,24 +127,42 @@
     <div class="panel">
       <h1>PixelGrid</h1>
 
-      <div class="block">
-        <h2 id="hdrProject">Project</h2>
-        <div class="row">
-          <button id="saveProjectBtn" type="button">Save project</button>
-          <label id="lblLoadProject" for="loadProjectInput" style="background:#3a3f4a;color:#eee;border:1px solid #555b66;border-radius:6px;padding:8px 10px;cursor:pointer;font-size:13px;">Load project</label>
+      <div class="block" style="background:linear-gradient(180deg,#2a2f38 0%,#23262d 100%); border:1px solid #454c59; box-shadow:0 6px 16px rgba(0,0,0,0.18);">
+        <h2 id="hdrProject" style="display:flex;align-items:center;gap:8px;font-size:13px;color:#e7ebf2;letter-spacing:.02em;">
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/></svg>
+          <span>Project</span>
+        </h2>
+        <div class="row" style="gap:8px;">
+          <button id="saveProjectBtn" type="button" style="display:inline-flex;align-items:center;gap:8px;flex:1;justify-content:center;background:#3b4352;">
+            <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
+            <span>Save project</span>
+          </button>
+          <label id="lblLoadProject" for="loadProjectInput" style="display:inline-flex;align-items:center;gap:8px;flex:1;justify-content:center;background:#353a44;color:#eee;border:1px solid #555b66;border-radius:6px;padding:8px 10px;cursor:pointer;font-size:13px;">
+            <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+            <span>Load project</span>
+          </label>
           <input id="loadProjectInput" type="file" accept=".json,application/json" style="display:none" />
         </div>
-        <div class="row">
-          <label id="lblExport" for="format">Export</label>
-          <select id="format">
+        <div class="row" style="gap:8px;align-items:center;">
+          <label id="lblExport" for="format" style="display:inline-flex;align-items:center;gap:6px;color:#cfd5df;">
+            <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M4 17h16"/></svg>
+            <span>Export</span>
+          </label>
+          <select id="format" style="flex:1;min-width:0;">
             <option value="image/png">PNG</option>
             <option value="image/jpeg">JPG</option>
             <option value="image/webp">WEBP</option>
           </select>
-          <button id="saveBtn" type="button">Save</button>
+          <button id="saveBtn" type="button" style="display:inline-flex;align-items:center;gap:8px;">
+            <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+            <span>Save</span>
+          </button>
         </div>
         <div class="row" style="margin-bottom:0;">
-          <button id="restrictBtn" type="button">Restrict area</button>
+          <button id="restrictBtn" type="button" style="display:inline-flex;align-items:center;gap:8px;width:100%;justify-content:center;">
+            <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;"><path d="M4 7V4h3"/><path d="M20 7V4h-3"/><path d="M4 17v3h3"/><path d="M20 17v3h-3"/><path d="M9 9h6v6H9z"/></svg>
+            <span>Restrict area</span>
+          </button>
         </div>
         <div id="restrictPanel" style="display:none;margin-top:8px;padding:8px;border:1px solid #4a5160;border-radius:6px;background:#1a1d24;">
           <div class="row">
@@ -259,6 +277,17 @@
         <button id="settingsCloseBtn" type="button">Close</button>
       </div>
       <div style="font-size:12px;color:#aab2bf;margin-bottom:12px;" id="settingsHint">Set tablet/pen/mouse buttons for actions.</div>
+      <div style="margin-bottom:14px;padding:10px;border:1px solid #3e4552;border-radius:8px;background:#1d2027;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <label id="cursorStyleLabel" for="cursorStyleSelect" style="font-size:13px;color:#e6e9ef;min-width:110px;">Cursor</label>
+          <select id="cursorStyleSelect" style="flex:1;">
+            <option value="dot">Dot</option>
+            <option value="dot_frame">Dot + magnetic frame</option>
+            <option value="frame">Magnetic frame</option>
+            <option value="frame_arrow">Frame + arrow pointer</option>
+          </select>
+        </div>
+      </div>
       <div id="bindList" style="display:flex;flex-direction:column;gap:8px;"></div>
       <div class="row" style="margin-top:12px;margin-bottom:0;">
         <button id="bindResetBtn" type="button">Reset defaults</button>
@@ -417,6 +446,7 @@ const settingsBtn = document.getElementById('settingsBtn');
 const settingsModal = document.getElementById('settingsModal');
 const settingsCloseBtn = document.getElementById('settingsCloseBtn');
 const bindList = document.getElementById('bindList');
+const cursorStyleSelect = document.getElementById('cursorStyleSelect');
 const bindResetBtn = document.getElementById('bindResetBtn');
 const mirrorToggle = document.getElementById('mirrorToggle');
 const mirrorEraserInput = document.getElementById('mirrorEraser');
@@ -435,6 +465,7 @@ function pushUndo(action){ undoStack.push(action); if(undoStack.length>MAX_UNDO)
 let currentColor = colorInput.value;
 let secondaryColor = (color2Input && color2Input.value) || '#ffffff';
 let rmbTool = 'pen'; // 'pen' | 'eraser'
+let cursorStyle = localStorage.getItem('pixelgrid_cursor_style') || 'frame';
 let strokeIsRmb = false;
 let tool = 'pen';
 let showGrid = true;
@@ -471,6 +502,9 @@ let keyBinds = loadKeyBinds();
 function saveKeyBinds(){ localStorage.setItem('pixelgrid_keybinds', JSON.stringify(keyBinds)); }
 function getBindForKey(code){ return keyBinds[String(code)] || null; }
 let drawing=false, panning=false, panStart=null, hoverCell=null;
+let lastPaintCell = null;
+let strokeStartCell = null;
+let lastPointer = null;
 let strokeOps=null, strokeSeen=null;
 let shapeStart=null, shapePreview=null;
 let shapeUseSecondary=false;
@@ -543,7 +577,20 @@ function clampView(){
   if (left > w - margin) offsetX -= (left - (w - margin));
   if (top > h - margin) offsetY -= (top - (h - margin));
 }
-function resize(){ const dpr=window.devicePixelRatio||1; const rect=view.getBoundingClientRect(); view.width=Math.max(1,Math.floor(rect.width*dpr)); view.height=Math.max(1,Math.floor(rect.height*dpr)); base.width=view.width; base.height=view.height; ctx.setTransform(dpr,0,0,dpr,0,0); bctx.setTransform(dpr,0,0,dpr,0,0); clampView(); baseDirty=true; drawNow(); }
+function resize(){
+  const dpr=window.devicePixelRatio||1;
+  const rect=view.getBoundingClientRect();
+  const w=Math.max(1,Math.floor(rect.width*dpr));
+  const h=Math.max(1,Math.floor(rect.height*dpr));
+  if(view.width===w && view.height===h && base.width===w && base.height===h){
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    bctx.setTransform(dpr,0,0,dpr,0,0);
+    return;
+  }
+  view.width=w; view.height=h; base.width=w; base.height=h;
+  ctx.setTransform(dpr,0,0,dpr,0,0); bctx.setTransform(dpr,0,0,dpr,0,0);
+  clampView(); baseDirty=true; drawNow();
+}
 function screenToWorld(px,py){ const rect=view.getBoundingClientRect(); return {x:(px-rect.left-offsetX)/scale, y:(py-rect.top-offsetY)/scale}; }
 function snap(v,step){ return Math.floor(v/step)*step; }
 function getCellFromEvent(e){ const step=getStep(); const w=screenToWorld(e.clientX,e.clientY); return {x:snap(w.x,step), y:snap(w.y,step), size:step}; }
@@ -584,11 +631,13 @@ function drawBase(){
   }
 
   const left=(-offsetX)/scale, top=(-offsetY)/scale, right=(w-offsetX)/scale, bottom=(h-offsetY)/scale;
-  // draw canvas bounds
+  // draw canvas bounds (visible intersection only)
   const bx1=offsetX+MIN_COORD*scale, by1=offsetY+MIN_COORD*scale, bw=MAX_SIZE*scale, bh=MAX_SIZE*scale;
-  bctx.fillStyle='#e6e6e6'; bctx.fillRect(bx1,by1,bw,bh);
+  const vx1=Math.max(0,bx1), vy1=Math.max(0,by1);
+  const vx2=Math.min(w, bx1+bw), vy2=Math.min(h, by1+bh);
+  if(vx2>vx1 && vy2>vy1){ bctx.fillStyle='#e6e6e6'; bctx.fillRect(vx1,vy1,vx2-vx1,vy2-vy1); }
 
-  // draw visible world tiles (cached)
+  // draw visible world content
   const visL = Math.max(MIN_COORD, left);
   const visT = Math.max(MIN_COORD, top);
   const visR = Math.min(MAX_COORD, right);
@@ -598,17 +647,31 @@ function drawBase(){
     const ty0 = Math.floor(visT / TILE);
     const tx1 = Math.floor((visR - 1) / TILE);
     const ty1 = Math.floor((visB - 1) / TILE);
+    const tileCount = (tx1-tx0+1) * (ty1-ty0+1);
     bctx.save();
     bctx.beginPath();
     bctx.rect(bx1,by1,bw,bh);
     bctx.clip();
     const prevSmooth = bctx.imageSmoothingEnabled;
     bctx.imageSmoothingEnabled = false;
-    for(let ty=ty0; ty<=ty1; ty++){
-      for(let tx=tx0; tx<=tx1; tx++){
-        const t = renderTile(tx,ty);
-        const wx = tx*TILE, wy = ty*TILE;
-        bctx.drawImage(t.c, offsetX + wx*scale, offsetY + wy*scale, TILE*scale, TILE*scale);
+    // When zoomed far out (many tiles visible), direct op render is cheaper than per-tile rerender.
+    if(tileCount > 64){
+      for(const layer of layers){
+        if(!layer.visible) continue;
+        for(const op of layer.ops){
+          const x2=op.x+op.size, y2=op.y+op.size;
+          if(x2<visL||op.x>visR||y2<visT||op.y>visB) continue;
+          if(op.color===null){ bctx.clearRect(offsetX+op.x*scale, offsetY+op.y*scale, op.size*scale, op.size*scale); bctx.fillStyle='#e6e6e6'; bctx.fillRect(offsetX+op.x*scale, offsetY+op.y*scale, op.size*scale, op.size*scale); }
+          else { bctx.fillStyle=op.color; bctx.fillRect(offsetX+op.x*scale, offsetY+op.y*scale, op.size*scale, op.size*scale); }
+        }
+      }
+    } else {
+      for(let ty=ty0; ty<=ty1; ty++){
+        for(let tx=tx0; tx<=tx1; tx++){
+          const t = renderTile(tx,ty);
+          const wx = tx*TILE, wy = ty*TILE;
+          bctx.drawImage(t.c, offsetX + wx*scale, offsetY + wy*scale, TILE*scale, TILE*scale);
+        }
       }
     }
     bctx.imageSmoothingEnabled = prevSmooth;
@@ -751,35 +814,58 @@ function drawNow(){
   }
 
   // hover
-  if(hoverCell){
+  if(hoverCell && inBounds(hoverCell.x, hoverCell.y, hoverCell.size)){
     const hx=offsetX+hoverCell.x*scale, hy=offsetY+hoverCell.y*scale, hs=hoverCell.size*scale;
-    // color preview + dual rim (fits inside cell)
+    const showFrame = (cursorStyle === 'frame' || cursorStyle === 'frame_arrow' || cursorStyle === 'dot_frame');
+    const showDot = (cursorStyle === 'dot' || cursorStyle === 'dot_frame');
     ctx.save();
-    ctx.fillStyle = currentColor;
-    ctx.globalAlpha = 0.20;
-    ctx.fillRect(hx, hy, hs, hs);
-    ctx.globalAlpha = 1;
-    const inset = Math.max(1, Math.min(2, hs*0.08));
-    const gap = Math.max(2, Math.min(4, hs*0.16));
-    // outer rim = secondary (only when RMB tool is pen)
-    if(rmbTool === 'pen'){
-      ctx.strokeStyle = secondaryColor;
-      ctx.lineWidth = Math.max(1, Math.min(2.5, hs*0.1));
-      ctx.strokeRect(hx + inset, hy + inset, hs - inset*2, hs - inset*2);
-      // inner rim = primary
-      ctx.strokeStyle = currentColor;
-      ctx.lineWidth = Math.max(1, Math.min(2.5, hs*0.1));
-      ctx.strokeRect(hx + inset + gap, hy + inset + gap, hs - (inset+gap)*2, hs - (inset+gap)*2);
-    } else {
-      // single rim when secondary is eraser
-      ctx.strokeStyle = currentColor;
-      ctx.lineWidth = Math.max(1, Math.min(2.5, hs*0.1));
-      ctx.strokeRect(hx + inset, hy + inset, hs - inset*2, hs - inset*2);
+    if(showFrame){
+      // color preview + dual rim (fits inside cell)
+      ctx.fillStyle = currentColor;
+      ctx.globalAlpha = 0.20;
+      ctx.fillRect(hx, hy, hs, hs);
+      ctx.globalAlpha = 1;
+      const inset = Math.max(1, Math.min(2, hs*0.08));
+      const gap = Math.max(2, Math.min(4, hs*0.16));
+      // outer rim = secondary (only when RMB tool is pen)
+      if(rmbTool === 'pen'){
+        ctx.strokeStyle = secondaryColor;
+        ctx.lineWidth = Math.max(1, Math.min(2.5, hs*0.1));
+        ctx.strokeRect(hx + inset, hy + inset, hs - inset*2, hs - inset*2);
+        // inner rim = primary
+        ctx.strokeStyle = currentColor;
+        ctx.lineWidth = Math.max(1, Math.min(2.5, hs*0.1));
+        ctx.strokeRect(hx + inset + gap, hy + inset + gap, hs - (inset+gap)*2, hs - (inset+gap)*2);
+      } else {
+        // single rim when secondary is eraser
+        ctx.strokeStyle = currentColor;
+        ctx.lineWidth = Math.max(1, Math.min(2.5, hs*0.1));
+        ctx.strokeRect(hx + inset, hy + inset, hs - inset*2, hs - inset*2);
+      }
+      // contrast outline
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(hx + 0.5, hy + 0.5, hs - 1, hs - 1);
     }
-    // contrast outline
-    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(hx + 0.5, hy + 0.5, hs - 1, hs - 1);
+    if(showDot && lastPointer){
+      const rect = view.getBoundingClientRect();
+      const cxp = lastPointer.x - rect.left;
+      const cyp = lastPointer.y - rect.top;
+      const r = 3.5;
+      ctx.beginPath();
+      ctx.fillStyle = currentColor;
+      ctx.globalAlpha = 0.95;
+      ctx.arc(cxp, cyp, r, 0, Math.PI*2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.arc(cxp, cyp, 2, 0, Math.PI*2);
+      ctx.stroke();
+    }
     ctx.restore();
 
     const label=String(hoverCell.size);
@@ -975,6 +1061,27 @@ const I18N = {
     settings:'Settings', close:'Close',
     settingsHint:'Click "Set" next to an action, then press your pen/mouse button.',
     settingsKeys:'Keyboard: <b>+</b>/<b>=</b> zoom in, <b>-</b> zoom out, Space+drag to move view, wheel zoom.',
+    cursor:'Cursor',
+    cursorDot:'Dot',
+    cursorDotFrame:'Dot + magnetic frame',
+    cursorFrame:'Magnetic frame',
+    cursorFrameArrow:'Frame + arrow pointer',
+    actPan:'Pan',
+    actZoomIn:'Zoom in',
+    actZoomOut:'Zoom out',
+    actEyedropper:'Eyedropper',
+    actSecondary:'Secondary draw',
+    bindNotSet:'Not set',
+    bindPress:'Press button/key...',
+    bindSet:'Set',
+    bindKey:'Key',
+    bindMouse:'Mouse',
+    bindBtn:'Button',
+    bindMiddle:'Middle button',
+    bindSide1:'Side button 1',
+    bindSide2:'Side button 2',
+    keepOneLayer:'Keep at least one layer.',
+    layerNamePrompt:'Layer name:',
     project:'Project', saveProject:'Save project', loadProject:'Load project', export:'Export', save:'Save',
     restrictArea:'Restrict area', restrictDrag:'Drag the frame to move it before OK.', apply:'Apply', ok:'OK', cancel:'Cancel',
     tool:'Tool', lmb:'LMB', rmb:'RMB', undo:'Undo', redo:'Redo', clearAll:'Clear all',
@@ -994,6 +1101,7 @@ const I18N = {
     settings:'\u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438', close:'\u0417\u0430\u043a\u0440\u044b\u0442\u044c',
     settingsHint:'\u041d\u0430\u0436\u043c\u0438\u0442\u0435 "\u041d\u0430\u0437\u043d\u0430\u0447\u0438\u0442\u044c" \u0440\u044f\u0434\u043e\u043c \u0441 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435\u043c, \u0437\u0430\u0442\u0435\u043c \u043d\u0430\u0436\u043c\u0438\u0442\u0435 \u043a\u043d\u043e\u043f\u043a\u0443 \u043f\u0435\u0440\u0430/\u043c\u044b\u0448\u0438.',
     settingsKeys:'\u041a\u043b\u0430\u0432\u0438\u0430\u0442\u0443\u0440\u0430: <b>+</b>/<b>=</b> \u043f\u0440\u0438\u0431\u043b\u0438\u0437\u0438\u0442\u044c, <b>-</b> \u043e\u0442\u0434\u0430\u043b\u0438\u0442\u044c, \u041f\u0440\u043e\u0431\u0435\u043b+\u043f\u0435\u0440\u0435\u0442\u0430\u0441\u043a\u0438\u0432\u0430\u043d\u0438\u0435 \u2014 \u0434\u0432\u0438\u0433\u0430\u0442\u044c \u0445\u043e\u043b\u0441\u0442, \u043a\u043e\u043b\u0435\u0441\u043e \u2014 \u043c\u0430\u0441\u0448\u0442\u0430\u0431.',
+    cursor:'\u041a\u0443\u0440\u0441\u043e\u0440',
     project:'\u041f\u0440\u043e\u0435\u043a\u0442', saveProject:'\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u043f\u0440\u043e\u0435\u043a\u0442', loadProject:'\u0417\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u043f\u0440\u043e\u0435\u043a\u0442', export:'\u042d\u043a\u0441\u043f\u043e\u0440\u0442', save:'\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c',
     restrictArea:'\u041e\u0433\u0440\u0430\u043d\u0438\u0447\u0438\u0442\u044c \u043e\u0431\u043b\u0430\u0441\u0442\u044c', restrictDrag:'\u041f\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u0440\u0430\u043c\u043a\u0443, \u0437\u0430\u0442\u0435\u043c \u043d\u0430\u0436\u043c\u0438\u0442\u0435 OK.', apply:'\u041f\u0440\u0438\u043c\u0435\u043d\u0438\u0442\u044c', ok:'OK', cancel:'\u041e\u0442\u043c\u0435\u043d\u0430',
     tool:'\u0418\u043d\u0441\u0442\u0440\u0443\u043c\u0435\u043d\u0442', lmb:'\u041b\u041a\u041c', rmb:'\u041f\u041a\u041c', undo:'\u041e\u0442\u043c\u0435\u043d\u0430', redo:'\u041f\u043e\u0432\u0442\u043e\u0440', clearAll:'\u041e\u0447\u0438\u0441\u0442\u0438\u0442\u044c \u0432\u0441\u0451',
@@ -1034,13 +1142,11 @@ let lang = localStorage.getItem('pixelgrid_lang') || detectLang();
 function t(key){ return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key; }
 function setBtnLabel(btn, text){
   if(!btn) return;
+  const span = btn.querySelector('[data-label]') || btn.querySelector('span');
+  if(span){ span.textContent = text; return; }
   const svg = btn.querySelector('svg');
-  if(svg){
-    Array.from(btn.childNodes).forEach(n=>{ if(n.nodeType===Node.TEXT_NODE) n.remove(); });
-    btn.appendChild(document.createTextNode(text));
-  } else {
-    btn.textContent = text;
-  }
+  if(svg){ btn.innerHTML=''; btn.appendChild(svg); btn.appendChild(document.createTextNode(text)); }
+  else { btn.textContent = text; }
 }
 let captureAction = null;
 function bindActionOptions(){
@@ -1113,7 +1219,7 @@ function setBind(key, value){
 function applyLang(){
   const L = { ...(I18N.en || {}), ...(I18N[lang] || I18N.en || {}) };
   document.documentElement.lang = lang;
-  const setText = (id, val)=>{ const el=document.getElementById(id); if(el) el.textContent=val; };
+  const setText = (id, val)=>{ const el=document.getElementById(id); if(!el) return; const span = el.querySelector('[data-label]') || el.querySelector('span'); if(span && (el.children.length>0)) span.textContent=val; else el.textContent=val; };
   const setHTML = (id, val)=>{ const el=document.getElementById(id); if(el) el.innerHTML=val; };
   setText('topHint', L.topHint);
   if(langSelect) langSelect.value = lang;
@@ -1172,11 +1278,24 @@ function applyLang(){
   setBtnLabel(document.getElementById('settingsBtn'), L.settings);
   setBtnLabel(document.getElementById('settingsCloseBtn'), L.close);
   setText('settingsTitle', L.settings);
+  const csl = document.getElementById('cursorStyleLabel'); if(csl) csl.textContent = L.cursor || 'Cursor';
   setText('settingsHint', L.settingsHint);
   const sk = document.getElementById('settingsKeys'); if(sk) sk.innerHTML = L.settingsKeys;
   setBtnLabel(document.getElementById('bindResetBtn'), (lang==='ru' ? '\u0421\u0431\u0440\u043e\u0441\u0438\u0442\u044c' : 'Reset defaults'));
   setText('settingsHint', (lang==='ru' ? '\u041d\u0430\u0436\u043c\u0438\u0442\u0435 "\u041d\u0430\u0437\u043d\u0430\u0447\u0438\u0442\u044c" \u0440\u044f\u0434\u043e\u043c \u0441 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435\u043c, \u0437\u0430\u0442\u0435\u043c \u043d\u0430\u0436\u043c\u0438\u0442\u0435 \u043a\u043d\u043e\u043f\u043a\u0443 \u043f\u0435\u0440\u0430/\u043c\u044b\u0448\u0438.' : 'Click "Set button" next to an action, then press your pen/mouse button.'));
   refreshBindSelects();
+function syncCursorStyleUi(){
+  if(cursorStyleSelect) cursorStyleSelect.value = cursorStyle;
+}
+if(cursorStyleSelect){
+  cursorStyleSelect.addEventListener('change', ()=>{
+    cursorStyle = cursorStyleSelect.value || 'frame';
+    localStorage.setItem('pixelgrid_cursor_style', cursorStyle);
+    updateCanvasCursor();
+    draw();
+  });
+}
+syncCursorStyleUi();
   renderLayers();
   draw();
 }
@@ -1263,6 +1382,10 @@ function paintCell(cell, erase, colorOverride){
       addOp({x:pt.x,y:pt.y,size:cell.size,color:col});
     }
   }
+}
+function paintLineCells(a,b,erase,colorOverride){
+  if(!a || !b || a.size!==b.size){ paintCell(b, erase, colorOverride); return; }
+  for(const p of lineCells(a,b,false)) paintCell(p, erase, colorOverride);
 }
 
 function constrainPoint(a,b,tool,shift){
@@ -1464,7 +1587,7 @@ view.addEventListener('pointerdown', e=>{
   }
   // mirror zone drawing
   if(mirrorZoneMode && e.button===0){
-    drawing=true; mirrorZoneDrag={start:cell, moved:false, prev:mirrorZone}; mirrorZone=null; draw(); return;
+    drawing=true; mirrorZoneDrag={start:cell, moved:false, prev:mirrorZone}; mirrorZone=null; markAllTilesDirty(); baseDirty=true; draw(true); return;
   }
   // RMB: pick or pen/eraser
   if(e.button===2){
@@ -1479,7 +1602,10 @@ view.addEventListener('pointerdown', e=>{
       draw(); return;
     }
     drawing=true; strokeIsRmb=true; strokeOps=[]; strokeSeen=new Set();
-    paintCell(cell, rmbTool==='eraser', rmbTool==='pen' ? secondaryColor : null);
+    const eraseRmb = rmbTool==='eraser';
+    const colRmb = rmbTool==='pen' ? secondaryColor : null;
+    if(e.shiftKey && lastPaintCell){ paintLineCells(lastPaintCell, cell, eraseRmb, colRmb); lastPaintCell = {x:cell.x,y:cell.y,size:cell.size}; strokeStartCell = {x:cell.x,y:cell.y,size:cell.size}; }
+    else { paintCell(cell, eraseRmb, colRmb); lastPaintCell = {x:cell.x,y:cell.y,size:cell.size}; strokeStartCell = {x:cell.x,y:cell.y,size:cell.size}; }
     draw(); return;
   }
   if(tool==='pick'){
@@ -1513,7 +1639,8 @@ view.addEventListener('pointerdown', e=>{
   }
   if(tool==='line'||tool==='rect'||tool==='circle'){ drawing=true; shapeStart=cell; shapePreview=[cell]; shapeUseSecondary=(e.button===2 && tool!=='eraser'); draw(); return; }
   drawing=true; strokeIsRmb=false; strokeOps=[]; strokeSeen=new Set();
-  paintCell(cell, tool==='eraser', null);
+  if(e.shiftKey && lastPaintCell){ paintLineCells(lastPaintCell, cell, tool==='eraser', null); lastPaintCell = {x:cell.x,y:cell.y,size:cell.size}; strokeStartCell = {x:cell.x,y:cell.y,size:cell.size}; }
+  else { paintCell(cell, tool==='eraser', null); lastPaintCell = {x:cell.x,y:cell.y,size:cell.size}; strokeStartCell = {x:cell.x,y:cell.y,size:cell.size}; }
   draw();
 });
 view.addEventListener('pointermove', e=>{
@@ -1534,21 +1661,28 @@ view.addEventListener('pointermove', e=>{
     scale = Math.max(0.05, Math.min(64, pinch.startScale * (dist / pinch.dist)));
     offsetX = mx - worldX * scale + (midX - pinch.midX);
     offsetY = my - worldY * scale + (midY - pinch.midY);
+    userPanned=true;
     clampView();
     baseDirty=true; draw(true);
     return;
   }
   hoverCell=getCellFromEvent(e);
+  lastPointer = {x:e.clientX, y:e.clientY};
+  const overCanvasArea = hoverCell && inBounds(hoverCell.x, hoverCell.y, hoverCell.size);
+  if(!panning && !spaceDown && !panMode && !(restrictArea && restrictArea.editing) && !drawing){
+    const wantArrow = (cursorStyle === 'frame_arrow');
+    view.style.cursor = overCanvasArea ? (wantArrow ? 'default' : 'none') : 'default';
+  }
   if(panning && panStart){
     if (canvasFits()) { clampView(); baseDirty=true; draw(true); return; }
-    offsetX=panStart.ox+(e.clientX-panStart.x); offsetY=panStart.oy+(e.clientY-panStart.y); clampView(); baseDirty=true; draw(true); return;
+    offsetX=panStart.ox+(e.clientX-panStart.x); offsetY=panStart.oy+(e.clientY-panStart.y); userPanned=true; clampView(); baseDirty=true; draw(true); return;
   }
   if(mirrorZoneDrag && drawing){
     const b = hoverCell;
     const a = mirrorZoneDrag.start;
     mirrorZoneDrag.moved = true;
     mirrorZone = {x:Math.min(a.x,b.x), y:Math.min(a.y,b.y), w:Math.abs(b.x-a.x)+a.size, h:Math.abs(b.y-a.y)+a.size};
-    draw(); return;
+    baseDirty=true; draw(true); return;
   }
   if(restrictDrag && restrictArea && restrictArea.editing){
     if(restrictDrag.mode==='resize'){
@@ -1601,9 +1735,29 @@ view.addEventListener('pointermove', e=>{
     const b=hoverCell; selection={x:Math.min(shapeStart.x,b.x), y:Math.min(shapeStart.y,b.y), w:Math.abs(b.x-shapeStart.x)+shapeStart.size, h:Math.abs(b.y-shapeStart.y)+shapeStart.size}; draw(); return;
   }
   if(drawing && strokeIsRmb){
-    paintCell(hoverCell, rmbTool==='eraser', rmbTool==='pen' ? secondaryColor : null);
+    const eraseRmb = rmbTool==='eraser';
+    const colRmb = rmbTool==='pen' ? secondaryColor : null;
+    if(e.shiftKey && strokeStartCell){
+      const target = constrainPoint(strokeStartCell, hoverCell, 'line', true);
+      paintLineCells(strokeStartCell, target, eraseRmb, colRmb);
+      lastPaintCell = {x:target.x,y:target.y,size:target.size};
+    } else {
+      if(lastPaintCell) paintLineCells(lastPaintCell, hoverCell, eraseRmb, colRmb);
+      else paintCell(hoverCell, eraseRmb, colRmb);
+      lastPaintCell = {x:hoverCell.x,y:hoverCell.y,size:hoverCell.size};
+      strokeStartCell = {x:hoverCell.x,y:hoverCell.y,size:hoverCell.size};
+    }
   } else if(drawing && (tool==='pen'||tool==='eraser')) {
-    paintCell(hoverCell, tool==='eraser', null);
+    if(e.shiftKey && strokeStartCell){
+      const target = constrainPoint(strokeStartCell, hoverCell, 'line', true);
+      paintLineCells(strokeStartCell, target, tool==='eraser', null);
+      lastPaintCell = {x:target.x,y:target.y,size:target.size};
+    } else {
+      if(lastPaintCell) paintLineCells(lastPaintCell, hoverCell, tool==='eraser', null);
+      else paintCell(hoverCell, tool==='eraser', null);
+      lastPaintCell = {x:hoverCell.x,y:hoverCell.y,size:hoverCell.size};
+      strokeStartCell = {x:hoverCell.x,y:hoverCell.y,size:hoverCell.size};
+    }
   }
   draw();
 });
@@ -1643,7 +1797,7 @@ function stopPointer(e){
         draw();
         return;
       }
-      drawing=false; view.style.cursor = (panMode ? 'grab' : ((restrictArea && restrictArea.editing) ? 'default' : 'crosshair')); draw();
+      drawing=false; view.style.cursor = (panMode ? 'grab' : ((restrictArea && restrictArea.editing) ? 'default' : 'none')); draw();
       return;
     }
     return;
@@ -1661,6 +1815,7 @@ function stopPointer(e){
       mirrorZone = (x2>x1 && y2>y1) ? {x:x1,y:y1,w:x2-x1,h:y2-y1} : null;
     }
     mirrorZoneDrag=null; mirrorZoneMode=false; mirrorZoneBtn.classList.remove('active');
+    baseDirty=true;
   }
   if(drawing && tool==='select'){
     if(movingSelection && selection){
@@ -1681,10 +1836,11 @@ function stopPointer(e){
     }
     shapeStart=null; movingSelection=null;
   }
-  drawing=false; panning=false; panStart=null; restrictDrag=null; strokeIsRmb=false; view.style.cursor = (restrictArea && restrictArea.editing) ? 'default' : (panMode ? 'grab' : 'crosshair'); draw();
+  drawing=false; panning=false; panStart=null; restrictDrag=null; strokeIsRmb=false; strokeStartCell=null; view.style.cursor = (restrictArea && restrictArea.editing) ? 'default' : (panMode ? 'grab' : 'none'); draw();
 }
 view.addEventListener('pointerup', stopPointer); view.addEventListener('pointercancel', stopPointer);
-view.addEventListener('pointerleave', ()=>{ hoverCell=null; if(!drawing && !panning) draw(); });
+view.addEventListener('pointerleave', ()=>{ hoverCell=null; view.style.cursor='default'; if(!drawing && !panning) draw(); });
+view.addEventListener('pointerenter', ()=>{ updateCanvasCursor(); });
 
 function zoomAt(factor, clientX, clientY){
   const rect=view.getBoundingClientRect();
@@ -1694,7 +1850,11 @@ function zoomAt(factor, clientX, clientY){
   const minScale=rect.height/(b.h*(9728/8192));
   const newScale=Math.min(512, Math.max(minScale, scale*factor));
   if(newScale===scale) return;
-  scale=newScale; offsetX=mx-wx*scale; offsetY=my-wy*scale; clampView(); baseDirty=true; draw(true);
+  scale=newScale; offsetX=mx-wx*scale; offsetY=my-wy*scale; userPanned=true; clampView();
+  // keep hover cursor locked to mouse position after zoom
+  const step = getStep();
+  hoverCell = { x: snap((mx-offsetX)/scale, step), y: snap((my-offsetY)/scale, step), size: step };
+  baseDirty=true; draw(true);
 }
 view.addEventListener('wheel', e=>{
   e.preventDefault(); zoomAt(e.deltaY<0?1.15:1/1.15, e.clientX, e.clientY);
@@ -1762,20 +1922,20 @@ window.addEventListener('keydown', e=>{
   if(!typing && settingsModal.style.display!=='flex'){
     const kb = getBindForKey(e.code);
     if(kb && !e.ctrlKey && !e.metaKey && !e.altKey){
-      if(kb==='zoom_in'){ e.preventDefault(); const r=view.getBoundingClientRect(); zoomAt(1.15, r.left+r.width/2, r.top+r.height/2); }
-      else if(kb==='zoom_out'){ e.preventDefault(); const r=view.getBoundingClientRect(); zoomAt(1/1.15, r.left+r.width/2, r.top+r.height/2); }
+      if(kb==='zoom_in'){ e.preventDefault(); const r=view.getBoundingClientRect(); const p=(lastPointer && lastPointer.x>=r.left && lastPointer.x<=r.right && lastPointer.y>=r.top && lastPointer.y<=r.bottom) ? lastPointer : {x:r.left+r.width/2,y:r.top+r.height/2}; zoomAt(1.15, p.x, p.y); }
+      else if(kb==='zoom_out'){ e.preventDefault(); const r=view.getBoundingClientRect(); const p=(lastPointer && lastPointer.x>=r.left && lastPointer.x<=r.right && lastPointer.y>=r.top && lastPointer.y<=r.bottom) ? lastPointer : {x:r.left+r.width/2,y:r.top+r.height/2}; zoomAt(1/1.15, p.x, p.y); }
       else if(kb==='pan'){ spaceDown=true; if(!drawing) view.style.cursor='grab'; }
       else if(kb==='eyedropper'){ setTool('pick'); }
     }
     if(!kb){
-      if(e.key === '+' || e.key === '='){ e.preventDefault(); const r=view.getBoundingClientRect(); zoomAt(1.15, r.left+r.width/2, r.top+r.height/2); }
-      if(e.key === '-' || e.key === '_'){ e.preventDefault(); const r=view.getBoundingClientRect(); zoomAt(1/1.15, r.left+r.width/2, r.top+r.height/2); }
+      if(e.key === '+' || e.key === '='){ e.preventDefault(); const r=view.getBoundingClientRect(); const p=(lastPointer && lastPointer.x>=r.left && lastPointer.x<=r.right && lastPointer.y>=r.top && lastPointer.y<=r.bottom) ? lastPointer : {x:r.left+r.width/2,y:r.top+r.height/2}; zoomAt(1.15, p.x, p.y); }
+      if(e.key === '-' || e.key === '_'){ e.preventDefault(); const r=view.getBoundingClientRect(); const p=(lastPointer && lastPointer.x>=r.left && lastPointer.x<=r.right && lastPointer.y>=r.top && lastPointer.y<=r.bottom) ? lastPointer : {x:r.left+r.width/2,y:r.top+r.height/2}; zoomAt(1/1.15, p.x, p.y); }
     }
   }
 });
 window.addEventListener('keyup', e=>{
   const kb = getBindForKey(e.code);
-  if(e.code==='Space' || kb==='pan'){ spaceDown=false; if(!panning) view.style.cursor = panMode ? 'grab' : 'crosshair'; }
+  if(e.code==='Space' || kb==='pan'){ spaceDown=false; if(!panning) view.style.cursor = panMode ? 'grab' : 'none'; }
 });
 window.addEventListener('contextmenu', (e)=>{ e.preventDefault(); }); // disable browser context menu
 window.addEventListener('auxclick', (e)=>{ e.preventDefault(); });
@@ -1791,7 +1951,13 @@ window.addEventListener('keydown', e=>{
   }
 }, {capture:true});
 
-function setTool(t){ tool=t; for(const [k,btn] of Object.entries(toolBtns)) btn.classList.toggle('active', k===t); view.style.cursor = panMode ? 'grab' : 'crosshair'; updatePaletteSelection(); }
+function updateCanvasCursor(){
+  if(panning) { view.style.cursor='grabbing'; return; }
+  if(spaceDown || panMode) { view.style.cursor='grab'; return; }
+  if(restrictArea && restrictArea.editing && !drawing) { view.style.cursor='default'; return; }
+  view.style.cursor = (cursorStyle === 'frame_arrow') ? 'default' : 'none';
+}
+function setTool(t){ tool=t; for(const [k,btn] of Object.entries(toolBtns)) btn.classList.toggle('active', k===t); view.style.cursor = panMode ? 'grab' : 'none'; updatePaletteSelection(); }
 Object.entries(toolBtns).forEach(([k,btn])=>{
   btn.addEventListener('click',()=>setTool(k));
   btn.addEventListener('contextmenu',(e)=>{
@@ -1806,9 +1972,10 @@ function updateRmbToolUi(){
 }
 updateRmbToolUi();
 gridToggle.addEventListener('click', ()=>{ showGrid=!showGrid; gridToggle.classList.toggle('active', showGrid); baseDirty=true; draw(true); });
-panToggle.addEventListener('click', ()=>{ panMode=!panMode; panToggle.classList.toggle('active', panMode); view.style.cursor = panMode ? 'grab' : 'crosshair'; });
-mirrorToggle.addEventListener('click', ()=>{ mirror=!mirror; mirrorToggle.classList.toggle('active', mirror); baseDirty=true; draw(true); });
+panToggle.addEventListener('click', ()=>{ panMode=!panMode; panToggle.classList.toggle('active', panMode); view.style.cursor = panMode ? 'grab' : 'none'; });
+mirrorToggle.addEventListener('click', ()=>{ mirror=!mirror; mirrorToggle.classList.toggle('active', mirror); mirrorMenuBtn.classList.toggle('active', mirror); baseDirty=true; draw(true); });
 mirrorEraserInput.addEventListener('change', ()=>{ mirrorEraser = mirrorEraserInput.checked; });
+mirrorMenuBtn.classList.toggle('active', mirror);
 mirrorMenuBtn.addEventListener('click', (e)=>{
   e.preventDefault();
   e.stopPropagation();
@@ -1852,7 +2019,7 @@ restrictBtn.addEventListener('click', ()=>{
     restrictOverlay.style.display='none';
     if(!(restrictArea && restrictArea.active)) { restrictArea=null; restrictBtn.classList.remove('active'); }
     else { restrictArea.editing=false; }
-    view.style.cursor = 'crosshair';
+    view.style.cursor = (restrictArea && restrictArea.editing) ? 'default' : 'none';
     draw();
   }
 });
@@ -1886,7 +2053,7 @@ restrictOkBtn.addEventListener('click', ()=>{
   clampView(); baseDirty=true; draw(true);
 });
 restrictCancelBtn.addEventListener('click', ()=>{
-  restrictArea=null; restrictPanel.style.display='none'; restrictOverlay.style.display='none'; restrictBtn.classList.remove('active'); view.style.cursor='crosshair'; clampView(); baseDirty=true; draw(true);
+  restrictArea=null; restrictPanel.style.display='none'; restrictOverlay.style.display='none'; restrictBtn.classList.remove('active'); view.style.cursor = panMode ? 'grab' : 'none'; clampView(); baseDirty=true; draw(true);
 });
 restrictOkBtn2.addEventListener('click', ()=>restrictOkBtn.click());
 restrictCancelBtn2.addEventListener('click', ()=>restrictCancelBtn.click());
@@ -1997,24 +2164,35 @@ bindResetBtn.addEventListener('click', ()=>{
 langSelect.addEventListener('change', ()=>{ lang = langSelect.value; localStorage.setItem('pixelgrid_lang', lang); applyLang(); });
 
 buildPalette(); renderLayers(); syncWheelFromColor(currentColor);
+// Default restrict area for new users to keep drawings contained
+if(!restrictArea){
+  restrictArea = {x:-256, y:-256, w:512, h:512, active:true, editing:false};
+  restrictW.value = 512; restrictH.value = 512;
+  restrictW2.value = 512; restrictH2.value = 512;
+  restrictBtn.classList.add('active');
+}
 let didInitialCenter = false;
-function ensureInitialLayout(){
+let userPanned = false;
+let lastViewW = 0, lastViewH = 0;
+function ensureInitialLayout(force=false){
   const r=view.getBoundingClientRect();
   if(r.width<=0 || r.height<=0) return;
+  const sizeChanged = force || Math.round(r.width) !== lastViewW || Math.round(r.height) !== lastViewH;
   const first = !didInitialCenter;
+  if(!sizeChanged && didInitialCenter && userPanned) return;
+  lastViewW = Math.round(r.width); lastViewH = Math.round(r.height);
   resize();
-  if(first){ center(); didInitialCenter = true; }
+  if(!userPanned) { center(); didInitialCenter = true; }
+  else if(first) { didInitialCenter = true; }
   clampView();
   draw();
 }
-window.addEventListener('resize', ()=>{ resize(); });
+window.addEventListener('resize', ()=>{ ensureInitialLayout(true); });
 if('ResizeObserver' in window){
   const ro = new ResizeObserver(()=>{ ensureInitialLayout(); });
   ro.observe(view);
-  // also observe parent container for layout settling
-  if(view.parentElement) ro.observe(view.parentElement);
 }
-requestAnimationFrame(()=>{ ensureInitialLayout(); updateColorDots(); applyLang(); requestAnimationFrame(()=>{ ensureInitialLayout(); }); });
+requestAnimationFrame(()=>{ ensureInitialLayout(true); updateColorDots(); applyLang(); requestAnimationFrame(()=>{ ensureInitialLayout(); }); });
 </script>
 </body>
 </html>
