@@ -76,6 +76,7 @@
       <button id="toolRect" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg>Rect</button>
       <button id="toolCircle" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg>Circle</button>
       <button id="toolSelect" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><path d="M4 4h4M4 4v4M20 4h-4M20 4v4M4 20h4M4 20v-4M20 20h-4M20 20v-4"/></svg>Select</button>
+        <button id="toolWand" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><path d="m15 4 1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/><path d="M6 14 8 6l8 8-2 2-8-2Z"/><path d="M13 6l5 5"/></svg>Wand</button>
       <button id="toolPick" class="toolbtn" type="button"><svg viewBox="0 0 24 24"><path d="m3 21 6-6"/><path d="m14 4 6 6-7 7-6-6Z"/><path d="m12 6 2-2 6 6-2 2"/></svg>Pick</button>
       <button id="panToggle" class="toolbtn" type="button" title="Pan mode (touch)"><svg viewBox="0 0 24 24"><path d="M7 11V5a1 1 0 0 1 2 0v6"/><path d="M9 11V4a1 1 0 0 1 2 0v7"/><path d="M11 11V5a1 1 0 0 1 2 0v6"/><path d="M13 11V7a1 1 0 0 1 2 0v7l2 2v-2a1 1 0 0 1 2 0v3c0 2-2 4-4 4H9c-2 0-3-1-4-3l-2-4 2-1 2 1"/></svg>Hand</button>
     </div>
@@ -458,6 +459,7 @@ const toolBtns = {
   rect: document.getElementById('toolRect'),
   circle: document.getElementById('toolCircle'),
   select: document.getElementById('toolSelect'),
+  wand: document.getElementById('toolWand'),
   pick: document.getElementById('toolPick'),
 };
 const gridToggle = document.getElementById('gridToggle');
@@ -506,6 +508,7 @@ let mirrorZoneMode = false;
 let mirrorZoneDrag = null;
 let spaceDown=false;
 let altDown=false;
+let ctrlDown=false;
 let edgePanVel = null;
 let edgePanRaf = 0;
 function stopEdgePan(){ edgePanVel=null; if(edgePanRaf){ cancelAnimationFrame(edgePanRaf); edgePanRaf=0; } }
@@ -524,7 +527,7 @@ function edgePanLoop(){
       selection={...movingSelection.orig, x:movingSelection.orig.x+dx, y:movingSelection.orig.y+dy};
       if(movedOpsPending){ movedOpsPending.dx = dx; movedOpsPending.dy = dy; }
     } else if(shapeStart){
-      const b=hoverCell; selection={x:Math.min(shapeStart.x,b.x), y:Math.min(shapeStart.y,b.y), w:Math.abs(b.x-shapeStart.x)+shapeStart.size, h:Math.abs(b.y-shapeStart.y)+shapeStart.size};
+      const b=hoverCell; selection={type:'rect', x:Math.min(shapeStart.x,b.x), y:Math.min(shapeStart.y,b.y), w:Math.abs(b.x-shapeStart.x)+shapeStart.size, h:Math.abs(b.y-shapeStart.y)+shapeStart.size};
     }
   }
   draw();
@@ -582,9 +585,264 @@ let lastPointer = null;
 let strokeOps=null, strokeSeen=null;
 let shapeStart=null, shapePreview=null;
 let shapeUseSecondary=false;
-let selection=null; // {x,y,w,h}
+let selection=null; // {type:'rect',x,y,w,h} | {type:'mask', cells:Set('x,y'), minX,minY,maxX,maxY}
 let movingSelection=null;
+
+function selBounds(sel){
+  if(!sel) return null;
+  if(sel.type==='mask'){
+    if(sel.minX===Infinity) return null;
+    return {x:sel.minX, y:sel.minY, w:sel.maxX-sel.minX+1, h:sel.maxY-sel.minY+1};
+  }
+  return {x:sel.x,y:sel.y,w:sel.w,h:sel.h};
+}
+function selHasCell(sel,x,y){
+  if(!sel) return false;
+  if(sel.type==='mask'){
+    const dx = sel.dx||0, dy = sel.dy||0;
+    return sel.cells.has((x-dx)+','+(y-dy));
+  }
+  return x>=sel.x && y>=sel.y && x < sel.x+sel.w && y < sel.y+sel.h;
+}
+function selIsEmpty(sel){
+  if(!sel) return true;
+  if(sel.type==='mask') return !sel.cells || sel.cells.size===0;
+  return !(sel.w>0 && sel.h>0);
+}
+function normalizeRectSelection(sel){
+  if(!sel || sel.type==='mask') return sel;
+  return {type:'rect', x:sel.x, y:sel.y, w:sel.w, h:sel.h};
+}
+
+function buildSelectionMaskImage(sel){
+  if(!sel || sel.type!=='mask' || !sel.cells || sel.cells.size===0) return;
+  const w = sel.maxX - sel.minX + 1;
+  const h = sel.maxY - sel.minY + 1;
+  if(w<=0||h<=0||w*h>4000000){ sel._img=null; return; }
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(0, 200, 255, 0.20)';
+  for(const key of sel.cells){
+    const comma = key.indexOf(',');
+    const x = (+key.slice(0,comma)) - sel.minX;
+    const y = (+key.slice(comma+1)) - sel.minY;
+    g.fillRect(x,y,1,1);
+  }
+  // border baked once (crisp, cheap at render time)
+  for(const key of sel.cells){
+    const comma = key.indexOf(',');
+    const x = (+key.slice(0,comma));
+    const y = (+key.slice(comma+1));
+    const lx = x - sel.minX;
+    const ly = y - sel.minY;
+    const left = !sel.cells.has((x-1)+','+y);
+    const right = !sel.cells.has((x+1)+','+y);
+    const top = !sel.cells.has(x+','+(y-1));
+    const bottom = !sel.cells.has(x+','+(y+1));
+    if(!(left||right||top||bottom)) continue;
+    g.fillStyle = '#00aaff';
+    if(left) g.fillRect(lx,ly,1,1);
+    if(right) g.fillRect(lx,ly,1,1);
+    if(top) g.fillRect(lx,ly,1,1);
+    if(bottom) g.fillRect(lx,ly,1,1);
+  }
+  sel._img = c;
+}
+
+function topOpAt(layer, x, y){
+  for(let i=layer.ops.length-1;i>=0;i--){
+    const op=layer.ops[i];
+    if(x>=op.x && y>=op.y && x<op.x+op.size && y<op.y+op.size) return op;
+  }
+  return null;
+}
+function layerColorAt(layer, x, y){
+  const op = topOpAt(layer, x, y);
+  return op ? (op.color || null) : null;
+}
+function visibleColorAt(x,y){
+  let color = null;
+  for(const layer of layers){
+    if(!layer.visible) continue;
+    const op = topOpAt(layer,x,y);
+    if(op) color = op.color || null; // null eraser clears
+  }
+  return color;
+}
+function compositeColorAtLayerOps(ops, x, y){
+  for(let i=ops.length-1;i>=0;i--){
+    const op=ops[i];
+    if(x>=op.x && y>=op.y && x<op.x+op.size && y<op.y+op.size) return op.color || null;
+  }
+  return null;
+}
+function copySelection(){
+  if(!selection) return false;
+  const b = selBounds(selection); if(!b) return false;
+  const w=b.w, h=b.h;
+  if(w*h > 1000000){ status.textContent='Selection too large to copy'; return false; }
+  // rasterize visible composite once
+  const grid = new Array(w*h).fill(null);
+  for(const layer of layers){
+    if(!layer.visible) continue;
+    for(const op of layer.ops){
+      const x1=Math.max(b.x, op.x), y1=Math.max(b.y, op.y);
+      const x2=Math.min(b.x+b.w-1, op.x+op.size-1), y2=Math.min(b.y+b.h-1, op.y+op.size-1);
+      if(x2<x1||y2<y1) continue;
+      for(let y=y1;y<=y2;y++){
+        const off=(y-b.y)*w - b.x;
+        for(let x=x1;x<=x2;x++) grid[off+x]=op.color||null;
+      }
+    }
+  }
+  const pixels = [];
+  if(selection.type==='mask'){
+    for(const key of selection.cells){
+      const comma=key.indexOf(','); const x=+key.slice(0,comma), y=+key.slice(comma+1);
+      const col = grid[(y-b.y)*w + (x-b.x)];
+      if(col) pixels.push({dx:x-b.x, dy:y-b.y, color:col});
+    }
+  } else {
+    for(let y=0;y<h;y++){
+      for(let x=0;x<w;x++){
+        const col = grid[y*w + x];
+        if(col) pixels.push({dx:x, dy:y, color:col});
+      }
+    }
+  }
+  if(!pixels.length) return false;
+  copiedPixels = {ox:b.x, oy:b.y, pixels};
+  status.textContent = `Copied ${copiedPixels.pixels.length} px`;
+  return true;
+}
+
+function buildPastePreviewImage(p){
+  if(!p || !p.pixels.length) return;
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(const px of p.pixels){ if(px.dx<minX)minX=px.dx; if(px.dy<minY)minY=px.dy; if(px.dx>maxX)maxX=px.dx; if(px.dy>maxY)maxY=px.dy; }
+  const w=maxX-minX+1,h=maxY-minY+1;
+  if(w*h>4000000){ p._img=null; p._minX=minX; p._minY=minY; p._w=w; p._h=h; return; }
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  const g=c.getContext('2d');
+  for(const px of p.pixels){ g.fillStyle=px.color; g.fillRect(px.dx-minX, px.dy-minY, 1, 1); }
+  p._img=c; p._minX=minX; p._minY=minY; p._w=w; p._h=h;
+}
+function beginPaste(){
+  if(!copiedPixels || !copiedPixels.pixels.length) return false;
+  const base = hoverCell ? {x:hoverCell.x, y:hoverCell.y} : {x:copiedPixels.ox, y:copiedPixels.oy};
+  pastePreview = {ox:base.x, oy:base.y, pixels:copiedPixels.pixels.map(p=>({...p})), _img:null};
+  buildPastePreviewImage(pastePreview);
+  selection = null;
+  draw(true);
+  status.textContent = `Paste: ${pastePreview.pixels.length} px (click to place, Esc to cancel)`;
+  return true;
+}
+
+function commitPaste(){
+  if(!pastePreview) return false;
+  const l = activeLayer(); if(!l) return false;
+  const prev = l.ops.slice();
+  for(const p of pastePreview.pixels){
+    l.ops.push({x: pastePreview.ox + p.dx, y: pastePreview.oy + p.dy, size:1, color:p.color});
+  }
+  pushUndo({type:'clear', layerId:l.id, prevOps:prev});
+  markAllTilesDirty(); baseDirty=true;
+  // make selection from pasted area
+  const cells = new Set();
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(const p of pastePreview.pixels){
+    const x=pastePreview.ox+p.dx, y=pastePreview.oy+p.dy;
+    cells.add(x+','+y);
+    if(x<minX)minX=x; if(y<minY)minY=y; if(x>maxX)maxX=x; if(y>maxY)maxY=y;
+  }
+  selection = {type:'mask', cells, minX,minY,maxX,maxY, _img:null};
+  buildSelectionMaskImage(selection);
+  pastePreview = null;
+  draw(true);
+  status.textContent = 'Pasted';
+  return true;
+}
+
+function cancelPaste(){ if(!pastePreview) return; pastePreview=null; draw(true); status.textContent='Paste canceled'; }
+
+function rectToMask(sel){
+  if(!sel || sel.type==='mask') return sel;
+  const w=sel.w,h=sel.h;
+  if(w*h>4000000) return {type:'mask', cells:new Set(), minX:sel.x, minY:sel.y, maxX:sel.x+sel.w-1, maxY:sel.y+sel.h-1, _img:null};
+  const cells=new Set();
+  for(let y=sel.y;y<sel.y+sel.h;y++) for(let x=sel.x;x<sel.x+sel.w;x++) cells.add(x+','+y);
+  const m={type:'mask', cells, minX:sel.x, minY:sel.y, maxX:sel.x+sel.w-1, maxY:sel.y+sel.h-1, _img:null};
+  buildSelectionMaskImage(m);
+  return m;
+}
+function wandSelectAt(cell, opts={}){
+  const add = !!opts.add;
+  const prevMask = (add && selection) ? (selection.type==='mask' ? selection : rectToMask(selection)) : null;
+  const startX = cell.x, startY = cell.y;
+  const b = getBounds();
+  let minX = Math.max(MIN_COORD, (b ? b.minX : startX-256));
+  let minY = Math.max(MIN_COORD, (b ? b.minY : startY-256));
+  let maxX = Math.min(MAX_COORD-1, (b ? b.maxX-1 : startX+256));
+  let maxY = Math.min(MAX_COORD-1, (b ? b.maxY-1 : startY+256));
+  // include click
+  if(startX<minX) minX=startX; if(startY<minY) minY=startY; if(startX>maxX) maxX=startX; if(startY>maxY) maxY=startY;
+  const w = maxX-minX+1, h = maxY-minY+1;
+  if(w<=0||h<=0||w*h>4000000){ if(!add) selection=null; return add ? prevMask : null; }
+  const grid = new Array(w*h).fill(null);
+  // composite visible layers (what user sees)
+  for(const layer of layers){
+    if(!layer.visible) continue;
+    for(const op of layer.ops){
+      const x1=Math.max(minX, op.x), y1=Math.max(minY, op.y);
+      const x2=Math.min(maxX, op.x+op.size-1), y2=Math.min(maxY, op.y+op.size-1);
+      if(x2<x1||y2<y1) continue;
+      for(let y=y1;y<=y2;y++){
+        const off=(y-minY)*w - minX;
+        for(let x=x1;x<=x2;x++) grid[off+x]=op.color||null;
+      }
+    }
+  }
+  const target = grid[(startY-minY)*w + (startX-minX)];
+  if(target === null){ if(!add){ selection=null; status.textContent='Wand: empty pixel'; } return add ? prevMask : null; }
+  const seen = new Uint8Array(w*h);
+  const qx = [startX], qy=[startY];
+  seen[(startY-minY)*w + (startX-minX)] = 1;
+  const cells = new Set();
+  let cMinX=startX,cMinY=startY,cMaxX=startX,cMaxY=startY;
+  const limit = 300000;
+  while(qx.length){
+    const x=qx.pop(), y=qy.pop();
+    const idx=(y-minY)*w + (x-minX);
+    if(grid[idx] !== target) continue;
+    cells.add(x+','+y);
+    if(x<cMinX) cMinX=x; if(y<cMinY) cMinY=y; if(x>cMaxX) cMaxX=x; if(y>cMaxY) cMaxY=y;
+    if(cells.size>=limit) break;
+    const nbs = [[x+1,y],[x-1,y],[x,y+1],[x,y-1]];
+    for(let i=0;i<4;i++){
+      const nx=nbs[i][0], ny=nbs[i][1];
+      if(nx<minX||ny<minY||nx>maxX||ny>maxY) continue;
+      const ni=(ny-minY)*w + (nx-minX);
+      if(seen[ni]) continue;
+      seen[ni]=1;
+      qx.push(nx); qy.push(ny);
+    }
+  }
+  let newCells = cells;
+  let nMinX=cMinX,nMinY=cMinY,nMaxX=cMaxX,nMaxY=cMaxY;
+  if(prevMask){
+    newCells = new Set(prevMask.cells);
+    for(const k of cells) newCells.add(k);
+    nMinX=Math.min(prevMask.minX,cMinX); nMinY=Math.min(prevMask.minY,cMinY);
+    nMaxX=Math.max(prevMask.maxX,cMaxX); nMaxY=Math.max(prevMask.maxY,cMaxY);
+  }
+  selection = {type:'mask', cells:newCells, minX:nMinX, minY:nMinY, maxX:nMaxX, maxY:nMaxY, _img:null};
+  buildSelectionMaskImage(selection);
+  return selection;
+}
 let movedOpsPending=null;
+let copiedPixels = null; // {w,h, pixels:[{x,y,color}]} relative to origin
+let pastePreview = null; // {originX,originY, pixels:[{dx,dy,color}], x,y}
 let palette = ['#000000','#ffffff','#ff4d6d','#ff8a00','#ffd166','#7ae582','#4cc9f0','#4361ee','#9b5de5','#f15bb5','#8d99ae','#6c584c','#2b2d42','#edf2f4','#e63946','#f4a261','#e9c46a','#2a9d8f','#264653','#a8dadc','#457b9d','#1d3557','#cdb4db','#ffafcc'];
 let scale = 0.75; let offsetX = 0, offsetY = 0;
 const MAX_SIZE = 16384; const MIN_COORD = -MAX_SIZE/2; const MAX_COORD = MAX_SIZE/2;
@@ -869,11 +1127,34 @@ function drawNow(){
     }
   }
 
+  // paste preview
+  if(pastePreview){
+    ctx.globalAlpha = 0.85;
+    if(pastePreview._img){
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(pastePreview._img, offsetX + (pastePreview.ox + pastePreview._minX)*scale, offsetY + (pastePreview.oy + pastePreview._minY)*scale, pastePreview._w*scale, pastePreview._h*scale);
+    } else {
+      for(const p of pastePreview.pixels){
+        ctx.fillStyle = p.color;
+        ctx.fillRect(offsetX + (pastePreview.ox + p.dx)*scale, offsetY + (pastePreview.oy + p.dy)*scale, scale, scale);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
   // selection
   if(selection){
     ctx.save();
-    ctx.strokeStyle='#00aaff'; ctx.lineWidth=2; ctx.setLineDash([6,4]);
-    ctx.strokeRect(offsetX+selection.x*scale, offsetY+selection.y*scale, selection.w*scale, selection.h*scale);
+    if(selection.type==='mask'){
+      const mdx = selection.dx||0, mdy = selection.dy||0;
+      if(selection._img){
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(selection._img, offsetX + (selection.minX+mdx)*scale, offsetY + (selection.minY+mdy)*scale, (selection.maxX-selection.minX+1)*scale, (selection.maxY-selection.minY+1)*scale);
+      }
+    } else {
+      ctx.strokeStyle='#00aaff'; ctx.lineWidth=2; ctx.setLineDash([6,4]);
+      ctx.strokeRect(offsetX+selection.x*scale, offsetY+selection.y*scale, selection.w*scale, selection.h*scale);
+    }
     ctx.restore();
   }
 
@@ -917,7 +1198,8 @@ function drawNow(){
   }
 
   // hover
-  if(hoverCell && inBounds(hoverCell.x, hoverCell.y, hoverCell.size) && !(restrictArea && restrictArea.editing) && !altDown){
+  const showHover = hoverCell && inBounds(hoverCell.x, hoverCell.y, hoverCell.size) && !(restrictArea && restrictArea.editing) && !altDown && tool!=='wand' && tool!=='select';
+  if(showHover){
     const hx=offsetX+hoverCell.x*scale, hy=offsetY+hoverCell.y*scale, hs=hoverCell.size*scale;
     const showFrame = cursorHasFrame(cursorStyle);
     const showDot = cursorHasDot(cursorStyle);
@@ -1197,7 +1479,7 @@ const I18N = {
     colorWheel:'Color wheel',
     hint:`LMB: selected tool<br>RMB: pen or eraser (secondary color)<br>Right-click Pen/Eraser tool: set RMB tool<br>Palette right-click: set secondary<br>Palette Shift+click: remove<br>Select: drag select, Ctrl+drag move, Del clear`,
     layers:'Layers', add:'Add', del:'Delete', rename:'Rename', up:'Up', down:'Down', clearLayer:'Clear layer',
-    pen:'Pen', eraser:'Eraser', fill:'Fill', line:'Line', rect:'Rect', circle:'Circle', select:'Select', pick:'Pick', pan:'Hand', grid:'Grid', mirror:'Mirror',
+    pen:'Pen', eraser:'Eraser', fill:'Fill', line:'Line', rect:'Rect', circle:'Circle', select:'Select', wand:'Wand', pick:'Pick', pan:'Hand', grid:'Grid', mirror:'Mirror',
     mirrorV:'Vertical', mirrorH:'Horizontal', drawZone:'Zone', clearZone:'Clear zone', mirrorHint:'Draw a rectangle to limit mirroring.',
     restrictTitle:'Canvas limit',
     noDrawSave:'No drawing to save yet.', savedPrefix:'Saved ', projectSaved:'Project saved.', invalidProject:'Invalid project file.', invalidPalette:'Invalid palette file.'
@@ -1238,7 +1520,7 @@ const I18N = {
     colorWheel:'\u0426\u0432\u0435\u0442\u043e\u0432\u043e\u0439 \u043a\u0440\u0443\u0433',
     hint:`\u041b\u041a\u041c: \u0432\u044b\u0431\u0440\u0430\u043d\u043d\u044b\u0439 \u0438\u043d\u0441\u0442\u0440\u0443\u043c\u0435\u043d\u0442<br>\u041f\u041a\u041c: \u043f\u0435\u0440\u043e \u0438\u043b\u0438 \u043b\u0430\u0441\u0442\u0438\u043a (\u0432\u0442\u043e\u0440\u0438\u0447\u043d\u044b\u0439 \u0446\u0432\u0435\u0442)<br>\u041f\u041a\u041c \u043f\u043e \u0438\u043d\u0441\u0442\u0440\u0443\u043c\u0435\u043d\u0442\u0443 \u041f\u0435\u0440\u043e/\u041b\u0430\u0441\u0442\u0438\u043a: \u0432\u044b\u0431\u0440\u0430\u0442\u044c \u0438\u043d\u0441\u0442\u0440\u0443\u043c\u0435\u043d\u0442 \u0434\u043b\u044f \u041f\u041a\u041c<br>\u041f\u041a\u041c \u043f\u043e \u043f\u0430\u043b\u0438\u0442\u0440\u0435: \u0437\u0430\u0434\u0430\u0442\u044c \u0432\u0442\u043e\u0440\u0438\u0447\u043d\u044b\u0439 \u0446\u0432\u0435\u0442<br>Shift+\u043a\u043b\u0438\u043a \u043f\u043e \u043f\u0430\u043b\u0438\u0442\u0440\u0435: \u0443\u0434\u0430\u043b\u0438\u0442\u044c<br>\u0412\u044b\u0434\u0435\u043b\u0435\u043d\u0438\u0435: \u0442\u044f\u043d\u0443\u0442\u044c \u0434\u043b\u044f \u0432\u044b\u0431\u043e\u0440\u0430, Ctrl+\u043f\u0435\u0440\u0435\u0442\u0430\u0441\u043a\u0438\u0432\u0430\u043d\u0438\u0435 \u2014 \u043f\u0435\u0440\u0435\u043c\u0435\u0441\u0442\u0438\u0442\u044c, Del \u2014 \u043e\u0447\u0438\u0441\u0442\u0438\u0442\u044c`,
     layers:'\u0421\u043b\u043e\u0438', add:'\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c', del:'\u0423\u0434\u0430\u043b\u0438\u0442\u044c', rename:'\u041f\u0435\u0440\u0435\u0438\u043c\u0435\u043d.', up:'\u0412\u0432\u0435\u0440\u0445', down:'\u0412\u043d\u0438\u0437', clearLayer:'\u041e\u0447\u0438\u0441\u0442\u0438\u0442\u044c \u0441\u043b\u043e\u0439',
-    pen:'\u041f\u0435\u0440\u043e', eraser:'\u041b\u0430\u0441\u0442\u0438\u043a', fill:'\u0417\u0430\u043b\u0438\u0432\u043a\u0430', line:'\u041b\u0438\u043d\u0438\u044f', rect:'\u041f\u0440\u044f\u043c\u043e\u0443\u0433.', circle:'\u041a\u0440\u0443\u0433', select:'\u0412\u044b\u0434\u0435\u043b\u0435\u043d\u0438\u0435', pick:'\u041f\u0438\u043f\u0435\u0442\u043a\u0430', pan:'\u0420\u0443\u043a\u0430', grid:'\u0421\u0435\u0442\u043a\u0430', mirror:'\u0417\u0435\u0440\u043a\u0430\u043b\u043e',
+    pen:'\u041f\u0435\u0440\u043e', eraser:'\u041b\u0430\u0441\u0442\u0438\u043a', fill:'\u0417\u0430\u043b\u0438\u0432\u043a\u0430', line:'\u041b\u0438\u043d\u0438\u044f', rect:'\u041f\u0440\u044f\u043c\u043e\u0443\u0433.', circle:'\u041a\u0440\u0443\u0433', select:'\u0412\u044b\u0434\u0435\u043b\u0435\u043d\u0438\u0435', wand:'\u041f\u0430\u043b\u043e\u0447\u043a\u0430', pick:'\u041f\u0438\u043f\u0435\u0442\u043a\u0430', pan:'\u0420\u0443\u043a\u0430', grid:'\u0421\u0435\u0442\u043a\u0430', mirror:'\u0417\u0435\u0440\u043a\u0430\u043b\u043e',
     mirrorV:'\u0412\u0435\u0440\u0442\u0438\u043a\u0430\u043b\u044c', mirrorH:'\u0413\u043e\u0440\u0438\u0437\u043e\u043d\u0442\u0430\u043b\u044c', drawZone:'\u0417\u043e\u043d\u0430', clearZone:'\u0423\u0431\u0440\u0430\u0442\u044c \u0437\u043e\u043d\u0443', mirrorHint:'\u041d\u0430\u0440\u0438\u0441\u0443\u0439\u0442\u0435 \u043f\u0440\u044f\u043c\u043e\u0443\u0433\u043e\u043b\u044c\u043d\u0438\u043a \u0434\u043b\u044f \u043e\u0433\u0440\u0430\u043d\u0438\u0447\u0435\u043d\u0438\u044f \u0437\u0435\u0440\u043a\u0430\u043b\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f.',
     restrictTitle:'\u041e\u0433\u0440\u0430\u043d\u0438\u0447\u0435\u043d\u0438\u0435 \u0445\u043e\u043b\u0441\u0442\u0430',
     noDrawSave:'\u041f\u043e\u043a\u0430 \u043d\u0435\u0447\u0435\u0433\u043e \u0441\u043e\u0445\u0440\u0430\u043d\u044f\u0442\u044c.', savedPrefix:'\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u043e: ', projectSaved:'\u041f\u0440\u043e\u0435\u043a\u0442 \u0441\u043e\u0445\u0440\u0430\u043d\u0451\u043d.', invalidProject:'\u041d\u0435\u0432\u0435\u0440\u043d\u044b\u0439 \u0444\u0430\u0439\u043b \u043f\u0440\u043e\u0435\u043a\u0442\u0430.', invalidPalette:'\u041d\u0435\u0432\u0435\u0440\u043d\u044b\u0439 \u0444\u0430\u0439\u043b \u043f\u0430\u043b\u0438\u0442\u0440\u044b.'
@@ -1393,6 +1675,7 @@ function applyLang(){
   setBtnLabel(toolBtns.rect, L.rect);
   setBtnLabel(toolBtns.circle, L.circle);
   setBtnLabel(toolBtns.select, L.select);
+  setBtnLabel(toolBtns.wand, L.wand || 'Wand');
   setBtnLabel(toolBtns.pick, L.pick);
   setBtnLabel(panToggle, L.pan);
   setBtnLabel(gridToggle, L.grid);
@@ -1811,21 +2094,90 @@ view.addEventListener('pointerdown', e=>{
     setTool('pen');
     draw(); return;
   }
+  if((e.ctrlKey || e.metaKey) && (tool==='fill' || tool==='line' || tool==='rect' || tool==='circle' || tool==='pen' || tool==='eraser')){
+    // Ctrl held: no drawing (Photoshop-like)
+    return;
+  }
   if(tool==='fill'){ strokeOps=[]; strokeSeen=new Set(); floodFill(cell); pushStrokeUndo(); draw(); return; }
+  if(pastePreview && e.button===0 && !spaceDown && !panMode && !(restrictArea && restrictArea.editing)){
+    const rect=view.getBoundingClientRect();
+    pastePreview.ox = Math.floor((e.clientX - rect.left - offsetX) / scale);
+    pastePreview.oy = Math.floor((e.clientY - rect.top - offsetY) / scale);
+    commitPaste();
+    return;
+  }
+  if(tool==='wand'){
+    view.style.cursor='crosshair';
+    if(e.button===0 && !(restrictArea && restrictArea.editing)){
+      if(selection && (e.ctrlKey || e.metaKey)){
+        const l = activeLayer();
+        const prevOps = l.ops.slice();
+        const moving = [];
+        const staying = [];
+        for(const op of l.ops){
+          let inside = false;
+          if(selection.type==='mask'){
+            if(op.size===1){ inside = selection.cells.has(op.x+','+op.y); }
+            else {
+              inside = true;
+              for(let yy=op.y; yy<op.y+op.size && inside; yy++){
+                for(let xx=op.x; xx<op.x+op.size; xx++){
+                  if(!selection.cells.has(xx+','+yy)){ inside=false; break; }
+                }
+              }
+            }
+          } else {
+            inside = op.x>=selection.x && op.y>=selection.y && (op.x+op.size)<=selection.x+selection.w && (op.y+op.size)<=selection.y+selection.h;
+          }
+          if(inside) moving.push({...op}); else staying.push(op);
+        }
+        l.ops = staying;
+        movedOpsPending = {prevOps, moving, originSel:{...selection}, dx:0, dy:0};
+        const _mr = view.getBoundingClientRect();
+        const step = getStep();
+        const startRaw = {x: snap((e.clientX - _mr.left - offsetX)/scale, step), y: snap((e.clientY - _mr.top - offsetY)/scale, step)};
+        movingSelection={start:cell, startRaw, step, orig: selection.type==='mask' ? {...selection, dx:0, dy:0} : {...selection}}; drawing=true; markAllTilesDirty(); baseDirty=true; draw(true); return;
+      }
+      const rect = view.getBoundingClientRect();
+      const wx = Math.floor((e.clientX - rect.left - offsetX) / scale);
+      const wy = Math.floor((e.clientY - rect.top - offsetY) / scale);
+      const sel = wandSelectAt({x:wx,y:wy}, {add: e.shiftKey});
+      baseDirty=true; draw(true);
+      if(sel && sel.type==='mask') status.textContent = `Wand: ${sel.cells.size} px selected`;
+      else status.textContent = e.shiftKey ? (status.textContent||'Wand: empty pixel') : 'Wand: empty pixel';
+    }
+    return;
+  }
   if(tool==='select'){
     if(selection && (e.ctrlKey || e.metaKey)){
-      // Ctrl+drag moves selected content
+      // Ctrl+drag moves selected content (Photoshop-like)
       const l = activeLayer();
       const prevOps = l.ops.slice();
       const moving = [];
       const staying = [];
       for(const op of l.ops){
-        const inside = op.x>=selection.x && op.y>=selection.y && (op.x+op.size)<=selection.x+selection.w && (op.y+op.size)<=selection.y+selection.h;
+        let inside = false;
+        if(selection.type==='mask'){
+          if(op.size===1){ inside = selection.cells.has(op.x+','+op.y); }
+          else {
+            inside = true;
+            for(let yy=op.y; yy<op.y+op.size && inside; yy++){
+              for(let xx=op.x; xx<op.x+op.size; xx++){
+                if(!selection.cells.has(xx+','+yy)){ inside=false; break; }
+              }
+            }
+          }
+        } else {
+          inside = op.x>=selection.x && op.y>=selection.y && (op.x+op.size)<=selection.x+selection.w && (op.y+op.size)<=selection.y+selection.h;
+        }
         if(inside) moving.push({...op}); else staying.push(op);
       }
       l.ops = staying;
       movedOpsPending = {prevOps, moving, originSel:{...selection}, dx:0, dy:0};
-      movingSelection={start:cell, orig:{...selection}}; drawing=true; markAllTilesDirty(); baseDirty=true; draw(true); return;
+      const _mr = view.getBoundingClientRect();
+      const step = getStep();
+      const startRaw = {x: snap((e.clientX - _mr.left - offsetX)/scale, step), y: snap((e.clientY - _mr.top - offsetY)/scale, step)};
+      movingSelection={start:cell, startRaw, step, orig: selection.type==='mask' ? {...selection, dx:0, dy:0} : {...selection}}; drawing=true; markAllTilesDirty(); baseDirty=true; draw(true); return;
     }
     // normal drag makes a new selection
     drawing=true; shapeStart=cell; selection=null; movingSelection=null; movedOpsPending=null; draw(); return;
@@ -1839,6 +2191,7 @@ view.addEventListener('pointerdown', e=>{
 view.addEventListener('pointermove', e=>{
   if(activePointers.has(e.pointerId)) activePointers.set(e.pointerId, {x:e.clientX, y:e.clientY, type:e.pointerType});
   if(pinch && activePointers.size >= 2){
+    if(movingSelection){ return; }
     const pts = Array.from(activePointers.values()).slice(0,2);
     const dx = pts[1].x-pts[0].x, dy = pts[1].y-pts[0].y;
     const dist = Math.hypot(dx,dy) || 1;
@@ -1861,6 +2214,11 @@ view.addEventListener('pointermove', e=>{
   }
   hoverCell=getCellFromEvent(e);
   lastPointer = {x:e.clientX, y:e.clientY};
+  if(pastePreview){
+    const rect=view.getBoundingClientRect();
+    pastePreview.ox = Math.floor((e.clientX - rect.left - offsetX) / scale);
+    pastePreview.oy = Math.floor((e.clientY - rect.top - offsetY) / scale);
+  }
   const prevAltDown = altDown;
   altDown = !!e.altKey;
   if(prevAltDown !== altDown){ updateCanvasCursor(); }
@@ -1869,6 +2227,8 @@ view.addEventListener('pointermove', e=>{
   if(!panning && !spaceDown && !panMode && !(restrictArea && restrictArea.editing) && !drawing){
     if(!overCanvasArea) view.style.cursor = 'default';
     else if(altDown || e.altKey) view.style.cursor = 'crosshair';
+    else if((ctrlDown || e.ctrlKey || e.metaKey) && selection) view.style.cursor = 'move';
+    else if(tool==='wand' || tool==='select') view.style.cursor = 'crosshair';
     else if(cursorIsDefaultPointer(cursorStyle)) view.style.cursor = 'default';
     else if(cursorIsCross(cursorStyle)) view.style.cursor = 'crosshair';
     else view.style.cursor = 'none';
@@ -1925,8 +2285,13 @@ view.addEventListener('pointermove', e=>{
     }
   }
   if(drawing && movingSelection){
-    const dx=hoverCell.x-movingSelection.start.x; const dy=hoverCell.y-movingSelection.start.y;
-    selection={...movingSelection.orig, x:movingSelection.orig.x+dx, y:movingSelection.orig.y+dy};
+    const _r = view.getBoundingClientRect();
+    const step = movingSelection.step || 1;
+    const raw = {x: snap((e.clientX - _r.left - offsetX)/scale, step), y: snap((e.clientY - _r.top - offsetY)/scale, step)};
+    const dx = (movingSelection.startRaw ? raw.x - movingSelection.startRaw.x : hoverCell.x-movingSelection.start.x);
+    const dy = (movingSelection.startRaw ? raw.y - movingSelection.startRaw.y : hoverCell.y-movingSelection.start.y);
+    if(movingSelection.orig && movingSelection.orig.type==='mask') selection={...movingSelection.orig, dx, dy};
+    else selection={...movingSelection.orig, x:movingSelection.orig.x+dx, y:movingSelection.orig.y+dy};
     if(movedOpsPending){ movedOpsPending.dx = dx; movedOpsPending.dy = dy; }
     updateEdgePanFromPointer(e.clientX, e.clientY);
     draw(); return;
@@ -1935,7 +2300,7 @@ view.addEventListener('pointermove', e=>{
     const b=hoverCell; shapePreview = tool==='line'?lineCells(shapeStart,b,e.shiftKey):tool==='rect'?rectCells(shapeStart,b,e.shiftKey):circleCells(shapeStart,b,e.shiftKey); draw(); return;
   }
   if(drawing && tool==='select' && shapeStart){
-    const b=hoverCell; selection={x:Math.min(shapeStart.x,b.x), y:Math.min(shapeStart.y,b.y), w:Math.abs(b.x-shapeStart.x)+shapeStart.size, h:Math.abs(b.y-shapeStart.y)+shapeStart.size};
+    const b=hoverCell; selection={type:'rect', x:Math.min(shapeStart.x,b.x), y:Math.min(shapeStart.y,b.y), w:Math.abs(b.x-shapeStart.x)+shapeStart.size, h:Math.abs(b.y-shapeStart.y)+shapeStart.size};
     updateEdgePanFromPointer(e.clientX, e.clientY);
     draw(); return;
   }
@@ -2003,7 +2368,7 @@ function stopPointer(e){
         draw();
         return;
       }
-      drawing=false; view.style.cursor = (panMode ? 'grab' : ((restrictArea && restrictArea.editing) ? 'default' : 'none')); draw();
+      drawing=false; updateCanvasCursor(); draw();
       return;
     }
     return;
@@ -2023,32 +2388,57 @@ function stopPointer(e){
     mirrorZoneDrag=null; mirrorZoneMode=false; mirrorZoneBtn.classList.remove('active');
     baseDirty=true;
   }
-  if(drawing && tool==='select'){
+  if(drawing && (tool==='select' || movingSelection)){
     if(movingSelection && selection){
       // finalize move
       if(movedOpsPending){
         const l = activeLayer();
-        for(const op of movedOpsPending.moving){
-          l.ops.push({...op, x: op.x + movedOpsPending.dx, y: op.y + movedOpsPending.dy});
+        if(movedOpsPending.moving.length===0){
+          // nothing moved; restore
+          l.ops = movedOpsPending.prevOps;
+        } else {
+          for(const op of movedOpsPending.moving){
+            l.ops.push({...op, x: op.x + movedOpsPending.dx, y: op.y + movedOpsPending.dy});
+          }
+          markAllTilesDirty(); baseDirty=true;
+          undoStack.push({type:'clear', layerId:l.id, prevOps:movedOpsPending.prevOps});
+          if(undoStack.length>MAX_UNDO) undoStack.shift();
+          // bake mask offset
+          if(selection.type==='mask'){
+            const dx=movedOpsPending.dx||0, dy=movedOpsPending.dy||0;
+            if(dx!==0 || dy!==0){
+              const moved = new Set();
+              let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+              for(const key of selection.cells){
+                const comma=key.indexOf(','); const x=(+key.slice(0,comma))+dx; const y=(+key.slice(comma+1))+dy;
+                moved.add(x+','+y);
+                if(x<minX)minX=x; if(y<minY)minY=y; if(x>maxX)maxX=x; if(y>maxY)maxY=y;
+              }
+              selection = {type:'mask', cells:moved, minX, minY, maxX, maxY, _img:null};
+              buildSelectionMaskImage(selection);
+            } else {
+              delete selection.dx; delete selection.dy;
+            }
+          }
         }
-        markAllTilesDirty(); baseDirty=true;
-        undoStack.push({type:'clear', layerId:l.id, prevOps:movedOpsPending.prevOps});
-        if(undoStack.length>MAX_UNDO) undoStack.shift();
         movedOpsPending=null;
       }
-    } else if(selection){
-      const trimmed = trimSelectionToContent(selection);
-      selection = trimmed;
+    } else if(tool==='select' && selection){
+      if(selection.type!=='mask'){
+        const trimmed = trimSelectionToContent(selection);
+        selection = trimmed;
+      }
     }
-    shapeStart=null; movingSelection=null;
+    if(tool==='select' || movingSelection){ shapeStart=null; movingSelection=null; }
   }
-  drawing=false; panning=false; panStart=null; restrictDrag=null; strokeIsRmb=false; strokeStartCell=null; view.style.cursor = (restrictArea && restrictArea.editing) ? 'default' : (panMode ? 'grab' : 'none'); draw();
+  drawing=false; panning=false; panStart=null; restrictDrag=null; strokeIsRmb=false; strokeStartCell=null; updateCanvasCursor(); draw();
 }
 view.addEventListener('pointerup', stopPointer); view.addEventListener('pointercancel', stopPointer);
 view.addEventListener('pointerleave', ()=>{ hoverCell=null; view.style.cursor='default'; if(!drawing && !panning) draw(); });
 view.addEventListener('pointerenter', ()=>{ if(!userPanned) ensureInitialLayout(true); updateCanvasCursor(); });
 
 function zoomAt(factor, clientX, clientY){
+  if(movingSelection) return;
   const rect=view.getBoundingClientRect();
   const mx=clientX-rect.left, my=clientY-rect.top;
   const wx=(mx-offsetX)/scale, wy=(my-offsetY)/scale;
@@ -2112,6 +2502,8 @@ function redo(){
 
 
 window.addEventListener('keydown', e=>{
+  ctrlDown = e.ctrlKey || e.metaKey;
+  if(e.key === 'Control' || e.key === 'Meta'){ if(!drawing && !panning){ updateCanvasCursor(); draw(); } }
   if(e.key === 'Alt'){ altDown = true; if(!drawing && !panning) { updateCanvasCursor(); draw(); } }
   if(e.key === 'Enter' && restrictArea && restrictArea.editing && settingsModal.style.display!=='flex'){
     const tag = ((e.target && e.target.tagName) || '').toLowerCase();
@@ -2130,7 +2522,18 @@ window.addEventListener('keydown', e=>{
     const b=getBounds(); 
     if(b){ selection={x:b.minX,y:b.minY,w:b.width,h:b.height}; setTool('select'); draw(); }
   }
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='c'){
+    const tag = ((e.target && e.target.tagName) || '').toLowerCase();
+    const typing = tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable);
+    if(!typing){ e.preventDefault(); copySelection(); }
+  }
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='v'){
+    const tag = ((e.target && e.target.tagName) || '').toLowerCase();
+    const typing = tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable);
+    if(!typing){ e.preventDefault(); beginPaste(); }
+  }
   if(e.key==='Escape'){
+    if(pastePreview){ cancelPaste(); return; }
     if(movedOpsPending){ const l=activeLayer(); if(l){ l.ops = movedOpsPending.prevOps; markAllTilesDirty(); baseDirty=true; } movedOpsPending=null; }
     selection=null; shapePreview=null; movingSelection=null; drawing=false; draw(baseDirty);
   }
@@ -2147,11 +2550,24 @@ window.addEventListener('keydown', e=>{
     if(!kb){
       if(e.key === '+' || e.key === '='){ e.preventDefault(); const r=view.getBoundingClientRect(); const p=(lastPointer && lastPointer.x>=r.left && lastPointer.x<=r.right && lastPointer.y>=r.top && lastPointer.y<=r.bottom) ? lastPointer : {x:r.left+r.width/2,y:r.top+r.height/2}; zoomAt(1.15, p.x, p.y); }
       if(e.key === '-' || e.key === '_'){ e.preventDefault(); const r=view.getBoundingClientRect(); const p=(lastPointer && lastPointer.x>=r.left && lastPointer.x<=r.right && lastPointer.y>=r.top && lastPointer.y<=r.bottom) ? lastPointer : {x:r.left+r.width/2,y:r.top+r.height/2}; zoomAt(1/1.15, p.x, p.y); }
+      if(!e.ctrlKey && !e.metaKey && !e.altKey){
+        const k = e.key.toLowerCase();
+        if(k==='b') setTool('pen');
+        else if(k==='e') setTool('eraser');
+        else if(k==='g') setTool('fill');
+        else if(k==='i') setTool('pick');
+        else if(k==='w') setTool('wand');
+        else if(k==='m' || k==='v') setTool('select');
+        else if(k==='h'){ panMode=!panMode; panToggle.classList.toggle('active', panMode); updateCanvasCursor(); }
+        else if(k==='x'){ const tmp=currentColor; setColor(secondaryColor); secondaryColor=tmp; if(color2Input) color2Input.value=secondaryColor; updateColorDots(); draw(true); }
+        else if(k==='d'){ setColor('#000000'); secondaryColor='#ffffff'; if(color2Input) color2Input.value=secondaryColor; updateColorDots(); draw(true); }
+      }
     }
   }
 });
 window.addEventListener('keyup', e=>{
   if(e.key === 'Alt'){ altDown = false; if(!drawing && !panning) { updateCanvasCursor(); draw(); } }
+  if(e.key === 'Control' || e.key === 'Meta'){ ctrlDown = e.ctrlKey || e.metaKey; if(!drawing && !panning){ updateCanvasCursor(); draw(); } }
   const kb = getBindForKey(e.code);
   if(e.code==='Space' || kb==='pan'){ spaceDown=false; if(!panning) updateCanvasCursor(); }
 });
@@ -2160,12 +2576,36 @@ window.addEventListener('auxclick', (e)=>{ e.preventDefault(); });
 
 // Fix delete selection properly
 window.addEventListener('keydown', e=>{
+  ctrlDown = e.ctrlKey || e.metaKey;
   if((e.key==='Delete') && selection){
     e.preventDefault();
     const l=activeLayer(); if(!l) return;
     const prev=l.ops.slice();
-    l.ops = l.ops.filter(op => !(op.x>=selection.x && op.y>=selection.y && (op.x+op.size)<=selection.x+selection.w && (op.y+op.size)<=selection.y+selection.h));
-    if(l.ops.length !== prev.length){ pushUndo({type:'clear', layerId:l.id, prevOps:prev}); markAllTilesDirty(); baseDirty=true; draw(true); }
+    if(selection.type==='mask'){
+      const keep=[];
+      for(const op of l.ops){
+        let inside=false;
+        if(op.size===1){ inside = selection.cells.has(op.x+','+op.y); }
+        else {
+          inside = true;
+          for(let yy=op.y; yy<op.y+op.size && inside; yy++){
+            for(let xx=op.x; xx<op.x+op.size; xx++){ if(!selection.cells.has(xx+','+yy)){ inside=false; break; } }
+          }
+        }
+        if(!inside) keep.push(op);
+      }
+      l.ops = keep;
+      // also erase any remaining visible pixels inside mask (covers large ops partially overlapping)
+      for(const key of selection.cells){
+        const comma=key.indexOf(','); const x=+key.slice(0,comma), y=+key.slice(comma+1);
+        if(compositeColorAtLayerOps(l.ops,x,y) !== null){ l.ops.push({x,y,size:1,color:null}); }
+      }
+    } else {
+      l.ops = l.ops.filter(op => !(op.x>=selection.x && op.y>=selection.y && (op.x+op.size)<=selection.x+selection.w && (op.y+op.size)<=selection.y+selection.h));
+    }
+    if(l.ops.length !== prev.length || l.ops.some((op,i)=>op!==prev[i])){
+      pushUndo({type:'clear', layerId:l.id, prevOps:prev}); markAllTilesDirty(); baseDirty=true; draw(true);
+    }
   }
 }, {capture:true});
 
@@ -2174,11 +2614,13 @@ function updateCanvasCursor(){
   if(spaceDown || panMode) { view.style.cursor='grab'; return; }
   if(restrictArea && restrictArea.editing && !drawing) { view.style.cursor='default'; return; }
   if(altDown) { view.style.cursor = 'crosshair'; return; }
+  if(ctrlDown && selection && !(restrictArea && restrictArea.editing)) { view.style.cursor = 'move'; return; }
+  if(tool==='wand' || tool==='select') { view.style.cursor = 'crosshair'; return; }
   if(cursorIsDefaultPointer(cursorStyle)) view.style.cursor = 'default';
   else if(cursorIsCross(cursorStyle)) view.style.cursor = 'crosshair';
   else view.style.cursor = 'none';
 }
-function setTool(t){ tool=t; for(const [k,btn] of Object.entries(toolBtns)) btn.classList.toggle('active', k===t); view.style.cursor = panMode ? 'grab' : 'none'; updatePaletteSelection(); }
+function setTool(t){ tool=t; for(const [k,btn] of Object.entries(toolBtns)) btn.classList.toggle('active', k===t); updateCanvasCursor(); updatePaletteSelection(); }
 Object.entries(toolBtns).forEach(([k,btn])=>{
   btn.addEventListener('click',()=>setTool(k));
   btn.addEventListener('contextmenu',(e)=>{
@@ -2193,7 +2635,7 @@ function updateRmbToolUi(){
 }
 updateRmbToolUi();
 gridToggle.addEventListener('click', ()=>{ showGrid=!showGrid; gridToggle.classList.toggle('active', showGrid); baseDirty=true; draw(true); });
-panToggle.addEventListener('click', ()=>{ panMode=!panMode; panToggle.classList.toggle('active', panMode); view.style.cursor = panMode ? 'grab' : 'none'; });
+panToggle.addEventListener('click', ()=>{ panMode=!panMode; panToggle.classList.toggle('active', panMode); updateCanvasCursor(); });
 mirrorToggle.addEventListener('click', ()=>{ mirror=!mirror; mirrorToggle.classList.toggle('active', mirror); mirrorMenuBtn.classList.toggle('active', mirror); baseDirty=true; draw(true); });
 mirrorEraserInput.addEventListener('change', ()=>{ mirrorEraser = mirrorEraserInput.checked; });
 mirrorMenuBtn.classList.toggle('active', mirror);
@@ -2250,7 +2692,7 @@ restrictBtn.addEventListener('click', ()=>{
     if(!(restrictArea && restrictArea.active)) { restrictArea=null; restrictBtn.classList.remove('active'); }
     else { restrictArea.editing=false; }
     syncRestrictEditingUi();
-    view.style.cursor = (restrictArea && restrictArea.editing) ? 'default' : 'none';
+    updateCanvasCursor();
     draw();
   }
 });
@@ -2281,7 +2723,7 @@ restrictOkBtn.addEventListener('click', ()=>{
   restrictPanel.style.display='none';
   restrictOverlay.style.display='none';
   restrictBtn.classList.add('active');
-  view.style.cursor='crosshair';
+  updateCanvasCursor();
   syncRestrictEditingUi();
   const rect = view.getBoundingClientRect();
   const pad = 80;
@@ -2292,7 +2734,7 @@ restrictOkBtn.addEventListener('click', ()=>{
   clampView(); baseDirty=true; draw(true);
 });
 restrictCancelBtn.addEventListener('click', ()=>{
-  restrictArea=null; restrictPanel.style.display='none'; restrictOverlay.style.display='none'; restrictBtn.classList.remove('active'); view.style.cursor = panMode ? 'grab' : 'none'; syncRestrictEditingUi(); clampView(); baseDirty=true; draw(true);
+  restrictArea=null; restrictPanel.style.display='none'; restrictOverlay.style.display='none'; restrictBtn.classList.remove('active'); syncRestrictEditingUi(); updateCanvasCursor(); clampView(); baseDirty=true; draw(true);
 });
 restrictOkBtn2.addEventListener('click', ()=>restrictOkBtn.click());
 restrictCancelBtn2.addEventListener('click', ()=>restrictCancelBtn.click());
