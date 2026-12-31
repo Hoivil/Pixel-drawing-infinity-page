@@ -22,10 +22,44 @@
     button, select { background:#3a3f4a; color:#eee; border:1px solid #555b66; border-radius:6px; padding:8px 10px; cursor:pointer; font-size:13px; }
     button:hover { background:#4a5160; }
     button.active { outline:2px solid #6aa9ff; background:#44506a; }
-    .toolbtn { display:inline-flex; align-items:center; gap:6px; transition:padding .12s ease; }
+    .tools-group{
+      display:inline-flex; align-items:center; gap:4px;
+      padding:6px; border-radius:12px;
+      background:linear-gradient(180deg,#2b313c,#232832);
+      border:1px solid #4a5260;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 6px 16px rgba(0,0,0,0.18);
+      flex-wrap:wrap;
+    }
+    .toolbtn {
+      display:inline-flex; align-items:center; justify-content:center; gap:6px;
+      min-width:34px; height:34px; padding:0 9px;
+      border-radius:9px; border:1px solid #4a5260;
+      background:#343b47; color:#dbe2ee;
+      transition:background .12s ease, border-color .12s ease, box-shadow .12s ease, transform .04s ease;
+      position:relative;
+    }
+    .toolbtn:hover { background:#404a59; border-color:#6a7588; }
+    .toolbtn:active { transform:translateY(1px); }
+    .toolbtn.active {
+      background:linear-gradient(180deg,#3f5f8f,#2f4668);
+      border-color:#7eb2ff;
+      color:#f3f8ff;
+      box-shadow:0 0 0 1px rgba(126,178,255,0.35), 0 6px 14px rgba(0,0,0,0.22);
+      outline:none;
+    }
+    .toolbtn.active .btn-hotkey{ color:#d7e8ff; }
+    .btn-bind-badge{
+      position:absolute; right:2px; bottom:2px;
+      font-size:7px; line-height:1; font-weight:700;
+      color:#ffcc80; letter-spacing:0.2px;
+      pointer-events:none; background:rgba(0,0,0,0.35);
+      padding:1px 2px; border-radius:3px;
+    }
+    .btn-bind-badge[data-btn="0"]{ left:2px; right:auto; color:#9fd0ff; }
+    .toolbtn.has-bind-badge{ padding-bottom:10px; }
     .toolbtn svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; flex:0 0 auto; }
-    .toolbtn .btn-label{ display:none; }
-    .toolbtn .btn-hotkey{ display:inline-block; font-size:10px; color:#aab2bf; line-height:1; }
+    .toolbtn .btn-label{ display:none; white-space:nowrap; font-size:12px; }
+    .toolbtn .btn-hotkey{ display:inline-block; font-size:10px; color:#aab2bf; line-height:1; min-width:8px; text-align:center; }
     .toolbtn:hover .btn-label, .toolbtn:focus-visible .btn-label{ display:inline; }
     .toolbtn:hover .btn-hotkey, .toolbtn:focus-visible .btn-hotkey{ display:none; }
     .palette { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:0; margin:8px 0 10px; border:1px solid #555; border-radius:6px; overflow:hidden; }
@@ -72,7 +106,7 @@
 </head>
 <body>
   <div class="topbar">
-    <div class="group">
+    <div class="group tools-group" id="toolsGroup">
       <button id="toolPen" class="active toolbtn" type="button" title="Pen (B)"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span class="btn-label" data-label>Pen</span><span class="btn-hotkey">B</span></button>
       <button id="toolEraser" class="toolbtn" type="button" title="Eraser (E)"><svg viewBox="0 0 24 24"><path d="M20 20H7L3 16l9-9 8 8-4 5Z"/><path d="M6 11l8 8"/></svg><span class="btn-label" data-label>Eraser</span><span class="btn-hotkey">E</span></button>
       <button id="toolFill" class="toolbtn" type="button" title="Fill (G)"><svg viewBox="0 0 24 24"><path d="m7 16 8-8 4 4-6 6H7l-2-2 2-2Z"/><path d="m14 7 2-2 3 3-2 2"/><path d="M19 14c0 1.7-1 3-2 3s-2-1.3-2-3 2-4 2-4 2 2.3 2 4Z"/></svg><span class="btn-label" data-label>Fill</span><span class="btn-hotkey">G</span></button>
@@ -490,7 +524,65 @@ let undoStack = []; let redoStack = []; const MAX_UNDO = 300;
 function pushUndo(action){ undoStack.push(action); if(undoStack.length>MAX_UNDO) undoStack.shift(); redoStack.length = 0; }
 let currentColor = colorInput.value;
 let secondaryColor = (color2Input && color2Input.value) || '#ffffff';
-let rmbTool = 'pen'; // 'pen' | 'eraser'
+let rmbTool = 'pen'; // legacy compat ('pen' | 'eraser')
+const TOOL_BUTTON_BINDS_KEY = 'pixelgrid_tool_button_binds_v1';
+function loadToolButtonBinds(){
+  try{
+    const raw = JSON.parse(localStorage.getItem(TOOL_BUTTON_BINDS_KEY)||'{}') || {};
+    const out = {};
+    for(const [k,v] of Object.entries(raw)){
+      if(k==='1') continue; // middle always pan
+      if(toolBtns[v] || ['pen','eraser','fill','line','rect','circle','select','wand','pick'].includes(v)) out[k]=v;
+    }
+    if(!out['0']) out['0'] = 'pen';
+    if(!out['2']) out['2'] = rmbTool || 'pen';
+    return out;
+  }catch(_){ return { '0':'pen', '2': rmbTool || 'pen' }; }
+}
+let toolByMouseButton = loadToolButtonBinds();
+function saveToolButtonBinds(){ try{ localStorage.setItem(TOOL_BUTTON_BINDS_KEY, JSON.stringify(toolByMouseButton)); }catch(_){} }
+function setToolForButton(btn, toolName){
+  const b = String(btn);
+  if(b==='1') return; // middle mouse reserved for hand/pan
+  if(!toolBtns[toolName]) return;
+  toolByMouseButton[b] = toolName;
+  if(b==='0') { tool = toolName; }
+  if(b==='2') { rmbTool = (toolName==='eraser' ? 'eraser' : 'pen'); }
+  saveToolButtonBinds();
+  refreshToolButtonIndicators();
+  updateRmbToolUi();
+  if(b==='0'){ for(const [k,btnEl] of Object.entries(toolBtns)) btnEl.classList.toggle('active', k===toolName); updateCanvasCursor(); updatePaletteSelection(); }
+}
+function getToolForButton(btn){
+  const b = String(btn);
+  if(b==='1') return null;
+  return toolByMouseButton[b] || (b==='0' ? tool : (b==='2' ? rmbTool : null));
+}
+function refreshToolButtonIndicators(){
+  // show LMB/RMB/extra badges on tool buttons
+  document.querySelectorAll('.toolbtn .btn-bind-badge').forEach(n=>n.remove());
+  document.querySelectorAll('.toolbtn.has-bind-badge').forEach(n=>n.classList.remove('has-bind-badge'));
+  const labels = { '0':'L', '2':'R', '3':'M4', '4':'M5' };
+  const byTool = {};
+  for(const [btn, toolName] of Object.entries(toolByMouseButton)){
+    if(btn==='1') continue;
+    if(!toolBtns[toolName]) continue;
+    (byTool[toolName] ||= []).push(btn);
+  }
+  for(const [toolName, btns] of Object.entries(byTool)){
+    const el = toolBtns[toolName];
+    if(!el) continue;
+    btns.sort((a,b)=>Number(a)-Number(b));
+    const badge = document.createElement('span');
+    badge.className = 'btn-bind-badge';
+    badge.textContent = btns.map(b=>labels[b] || ('B'+b)).join(' ');
+    // color hint: if contains RMB only etc keep orange; if contains L keep blueish
+    if(btns.includes('0')) badge.dataset.btn = '0';
+    else badge.dataset.btn = btns[0];
+    el.appendChild(badge);
+    el.classList.add('has-bind-badge');
+  }
+}
 function normalizeCursorStyle(v){
   if(v==='dot_frame' || v==='dot' || v==='cursor_frame' || v==='cursor' || v==='cross_frame' || v==='cross') return v;
   if(v==='frame_arrow') return 'cursor_frame';
@@ -501,6 +593,9 @@ function normalizeCursorStyle(v){
 let cursorStyle = normalizeCursorStyle(localStorage.getItem('bisecta_cursor_style') || localStorage.getItem('pixelgrid_cursor_style') || 'dot_frame');
 let cursorRimsSwapped = false;
 let strokeIsRmb = false;
+let strokeToolName = 'pen';
+let strokeColorOverride = null;
+let strokeEraseOverride = false;
 let tool = 'pen';
 let showGrid = true;
 let mirror = false;
@@ -1753,7 +1848,7 @@ function buildPalette(){
     b.addEventListener('click',(e)=>{ if(e.shiftKey){ palette.splice(i,1); buildPalette(); return; } setColor(c); });
     b.addEventListener('auxclick',(e)=>{ if(e.button!==1) return; e.preventDefault(); palette.splice(i,1); buildPalette(); });
     b.addEventListener('mousedown',(e)=>{ if(e.button===1) e.preventDefault(); });
-    b.addEventListener('contextmenu',(e)=>{ e.preventDefault(); secondaryColor=c; if(color2Input) color2Input.value=c; rmbTool='pen'; updateRmbToolUi(); updateColorDots(); });
+    b.addEventListener('contextmenu',(e)=>{ e.preventDefault(); secondaryColor=c; if(color2Input) color2Input.value=c; updateColorDots(); });
     paletteEl.appendChild(b);
   });
   const add=document.createElement('button');
@@ -1910,42 +2005,37 @@ function constrainPoint(a,b,tool,shift){
 function lineCells(a,b,shift){ b=constrainPoint(a,b,'line',shift); const step=a.size; const cells=[]; let x0=a.x,y0=a.y,x1=b.x,y1=b.y; const dx=Math.abs(x1-x0), dy=Math.abs(y1-y0); const sx=x0<x1?step:-step; const sy=y0<y1?step:-step; let err=dx-dy; while(true){ cells.push({x:x0,y:y0,size:step}); if(x0===x1&&y0===y1) break; const e2=2*err; if(e2>-dy){ err-=dy; x0+=sx; } if(e2<dx){ err+=dx; y0+=sy; } } return cells; }
 function rectCells(a,b,shift){ b=constrainPoint(a,b,'rect',shift); const step=a.size; const x0=Math.min(a.x,b.x), y0=Math.min(a.y,b.y), x1=Math.max(a.x,b.x), y1=Math.max(a.y,b.y); const cells=[]; for(let y=y0;y<=y1;y+=step){ for(let x=x0;x<=x1;x+=step){ if(x===x0||x===x1||y===y0||y===y1) cells.push({x,y,size:step}); } } return cells; }
 function circleCells(a,b,shift){ b=constrainPoint(a,b,'circle',shift); const step=a.size; const x0=Math.min(a.x,b.x), y0=Math.min(a.y,b.y), x1=Math.max(a.x,b.x), y1=Math.max(a.y,b.y);
-  const cx=(x0+x1)/2, cy=(y0+y1)/2; const rx=Math.max(step,(x1-x0)/2), ry=Math.max(step,(y1-y0)/2);
+  // work in grid units so the midpoint ellipse math stays stable at any zoom/step
+  const gx0=Math.round(x0/step), gy0=Math.round(y0/step), gx1=Math.round(x1/step), gy1=Math.round(y1/step);
+  const gcx=(gx0+gx1)/2, gcy=(gy0+gy1)/2;
+  const grx=Math.max(1, Math.abs(gx1-gx0)/2), gry=Math.max(1, Math.abs(gy1-gy0)/2);
   const cells=[]; const seen=new Set();
-  const add=(x,y)=>{ const k=x+','+y; if(seen.has(k)) return; seen.add(k); cells.push({x,y,size:step}); };
-  // midpoint ellipse for 1-cell thick outline
-  let x=0, y=ry;
-  let rx2=rx*rx, ry2=ry*ry;
+  const add=(gx,gy)=>{ const x=Math.round(gx)*step, y=Math.round(gy)*step; const k=x+','+y; if(seen.has(k)) return; seen.add(k); cells.push({x,y,size:step}); };
+  const plot=(x,y)=>{ add(gcx+x,gcy+y); add(gcx-x,gcy+y); add(gcx+x,gcy-y); add(gcx-x,gcy-y); };
+  let x=0, y=Math.round(gry);
+  let rx2=grx*grx, ry2=gry*gry;
   let px=0, py=2*rx2*y;
-  const plot=(x,y)=>{
-    add(Math.round((cx+x)/step)*step, Math.round((cy+y)/step)*step);
-    add(Math.round((cx-x)/step)*step, Math.round((cy+y)/step)*step);
-    add(Math.round((cx+x)/step)*step, Math.round((cy-y)/step)*step);
-    add(Math.round((cx-x)/step)*step, Math.round((cy-y)/step)*step);
-  };
-  // region 1
-  let p = Math.round(ry2 - (rx2*ry) + (0.25*rx2));
+  let p = Math.round(ry2 - (rx2*gry) + (0.25*rx2));
   while(px < py){
     plot(x,y);
-    x+=step; px += 2*ry2;
+    x++; px += 2*ry2;
     if(p < 0){ p += ry2 + px; }
-    else { y-=step; py -= 2*rx2; p += ry2 + px - py; }
+    else { y--; py -= 2*rx2; p += ry2 + px - py; }
   }
   plot(x,y);
-  // region 2
-  p = Math.round(ry2*(x+step/2)*(x+step/2) + rx2*(y-step)*(y-step) - rx2*ry2);
+  p = Math.round(ry2*(x+0.5)*(x+0.5) + rx2*(y-1)*(y-1) - rx2*ry2);
   while(y >= 0){
     plot(x,y);
-    y-=step; py -= 2*rx2;
+    y--; py -= 2*rx2;
     if(p > 0){ p += rx2 - py; }
-    else { x+=step; px += 2*ry2; p += rx2 - py + px; }
+    else { x++; px += 2*ry2; p += rx2 - py + px; }
   }
   return cells;
 }
 
 function getCellFromEvent(e){ const step=getStep(); const w=screenToWorld(e.clientX,e.clientY); return {x:snap(w.x,step), y:snap(w.y,step), size:step}; }
 
-function commitShape(cells){ if(!cells||!cells.length) return; for(const c of cells){ paintCell(c, tool==='eraser', shapeUseSecondary ? secondaryColor : null); } }
+function commitShape(cells){ if(!cells||!cells.length) return; const erase = (strokeToolName==='eraser'); for(const c of cells){ paintCell(c, erase, (!erase && shapeUseSecondary) ? secondaryColor : null); } }
 
 function compositeColorAt(wx,wy,step){
   // sample topmost visible color at world point
@@ -1954,7 +2044,7 @@ function compositeColorAt(wx,wy,step){
   return color;
 }
 
-function floodFill(start, colorOverride){
+function floodFill(start, colorOverride, isEraser=null){
   const layer=activeLayer(); if(!layer||!layer.visible) return;
   const step=start.size;
   // fast path: build composite map for same-size ops
@@ -1966,7 +2056,8 @@ function floodFill(start, colorOverride){
     for(const l of layers){ if(!l.visible) continue; for(const op of l.ops){ colorMap.set(op.x+','+op.y, op.color); } }
   }
   const target = sameSize ? (colorMap.has(start.x+','+start.y) ? colorMap.get(start.x+','+start.y) : null) : compositeColorAt(start.x, start.y, step);
-  const replacement = (tool==='eraser') ? null : (colorOverride || currentColor);
+  const erase = (isEraser===null) ? (strokeToolName==='eraser' || tool==='eraser') : !!isEraser;
+  const replacement = erase ? null : (colorOverride || currentColor);
   if(target === replacement) return;
   const q=[start.x,start.y];
   let head=0;
@@ -2012,7 +2103,7 @@ view.addEventListener('contextmenu', e=>e.preventDefault());
 function pickAtEvent(e, secondary){
   const hex = pickColorAtEvent(e);
   if(!hex) return;
-  if(secondary){ secondaryColor=hex; color2Input.value=hex; rmbTool='pen'; updateRmbToolUi(); updateColorDots(); }
+  if(secondary){ secondaryColor=hex; if(color2Input) color2Input.value=hex; updateColorDots(); }
   else { setColor(hex); }
   draw();
 }
@@ -2029,7 +2120,11 @@ view.addEventListener('pointerdown', e=>{
     view.style.cursor='grabbing';
     return;
   }
-  const bindAction = (e.button !== 0) ? getBindForButton(e.button) : null;
+  // Middle mouse button is always hand/pan
+  if(e.button === 1){
+    panning=true; panStart={x:e.clientX,y:e.clientY,ox:offsetX,oy:offsetY}; view.style.cursor='grabbing'; return;
+  }
+  const bindAction = (e.button !== 0 && e.button !== 2) ? getBindForButton(e.button) : ((e.button===2)?(buttonBinds['2']||'secondary_draw'):null);
   const doAction = (action)=>{
     if(action==='pan'){ panning=true; panStart={x:e.clientX,y:e.clientY,ox:offsetX,oy:offsetY}; view.style.cursor='grabbing'; return true; }
     if(action==='zoom_in'){ zoomAt(1.15, e.clientX, e.clientY); activePointers.delete(e.pointerId); return true; }
@@ -2038,8 +2133,14 @@ view.addEventListener('pointerdown', e=>{
     if(action==='none'){ return true; }
     return false; // secondary_draw or unknown -> fall through
   };
+  // Extra buttons: prefer tool binding, else action binding
   if(e.button !== 0 && e.button !== 2){
-    if(doAction(bindAction || 'none')) return;
+    const extraTool = toolByMouseButton[String(e.button)];
+    if(extraTool){
+      // handled below as drawing tool
+    } else {
+      if(doAction(bindAction || 'none')) return;
+    }
   }
   if(e.button===0 && (spaceDown || panMode)){ panning=true; panStart={x:e.clientX,y:e.clientY,ox:offsetX,oy:offsetY}; view.style.cursor='grabbing'; return; }
   const cell=getCellFromEvent(e);
@@ -2069,7 +2170,7 @@ view.addEventListener('pointerdown', e=>{
   if(e.altKey && (e.button===0 || e.button===2)){
     const hex = pickColorAtEvent(e);
     if(hex){
-      if(e.button===2){ secondaryColor=hex; color2Input.value=hex; rmbTool='pen'; updateRmbToolUi(); updateColorDots(); }
+      if(e.button===2){ secondaryColor=hex; if(color2Input) color2Input.value=hex; updateColorDots(); }
       else { setColor(hex); }
     }
     draw(); return;
@@ -2078,31 +2179,34 @@ view.addEventListener('pointerdown', e=>{
   if(mirrorZoneMode && e.button===0){
     drawing=true; mirrorZoneDrag={start:cell, moved:false, prev:mirrorZone}; mirrorZone=null; markAllTilesDirty(); baseDirty=true; draw(true); return;
   }
-  // RMB: pick or pen/eraser
-  if(e.button===2){
-    if(tool==='pick'){
-      const hex = pickColorAtEvent(e);
-      if(hex){ secondaryColor=hex; color2Input.value=hex; rmbTool='pen'; updateRmbToolUi(); updateColorDots(); }
-      draw(); return;
-    }
-    drawing=true; strokeIsRmb=true; strokeOps=[]; strokeSeen=new Set();
-    const eraseRmb = rmbTool==='eraser';
-    const colRmb = rmbTool==='pen' ? secondaryColor : null;
-    if(e.shiftKey && lastPaintCell){ paintLineCells(lastPaintCell, cell, eraseRmb, colRmb); lastPaintCell = {x:cell.x,y:cell.y,size:cell.size}; strokeStartCell = {x:cell.x,y:cell.y,size:cell.size}; }
-    else { paintCell(cell, eraseRmb, colRmb); lastPaintCell = {x:cell.x,y:cell.y,size:cell.size}; strokeStartCell = {x:cell.x,y:cell.y,size:cell.size}; }
-    draw(); return;
-  }
-  if(tool==='pick'){
+
+  // Resolve tool from mouse button (LMB/RMB/extra buttons can be bound to tools)
+  const mouseBtn = String(e.button);
+  let eventTool = (mouseBtn==='0') ? (toolByMouseButton['0'] || tool)
+    : (mouseBtn==='2') ? (toolByMouseButton['2'] || 'pen')
+    : (toolByMouseButton[mouseBtn] || null);
+  if(!eventTool && mouseBtn!=='0') return;
+  if(!eventTool) eventTool = tool;
+  const isSecondaryBtn = (mouseBtn==='2');
+  // For secondary button, use secondary color for draw tools; for others use primary
+  const eventColorOverride = isSecondaryBtn ? secondaryColor : null;
+  const eventEraseOverride = null; // eraser tool decides
+
+  if(eventTool==='pick'){
     const hex = pickColorAtEvent(e);
-    if(hex) setColor(hex);
-    setTool('pen');
+    if(hex){
+      if(isSecondaryBtn){ secondaryColor=hex; if(color2Input) color2Input.value=hex; updateColorDots(); }
+      else { setColor(hex); setTool('pen'); }
+    }
     draw(); return;
   }
-  if((e.ctrlKey || e.metaKey) && (tool==='fill' || tool==='line' || tool==='rect' || tool==='circle' || tool==='pen' || tool==='eraser')){
-    // Ctrl held: no drawing (Photoshop-like)
-    return;
+  const ctrlHeld = !!(e.ctrlKey || e.metaKey);
+  if(ctrlHeld && ['fill','line','rect','circle','pen','eraser'].includes(eventTool)){
+    // Ctrl held: block drawing for paint tools (selection move is handled in select/wand branches)
+    // but still allow fallthrough only for select/wand below
   }
-  if(tool==='fill'){ strokeOps=[]; strokeSeen=new Set(); floodFill(cell); pushStrokeUndo(); draw(); return; }
+  if(!ctrlHeld && eventTool==='fill'){ strokeOps=[]; strokeSeen=new Set(); floodFill(cell, isSecondaryBtn ? secondaryColor : null, eventTool==='eraser'); pushStrokeUndo(); draw(); return; }
+  if(ctrlHeld && !['select','wand','pick'].includes(eventTool)) return; // Ctrl blocks drawing tools
   if(pastePreview && e.button===0 && !spaceDown && !panMode && !(restrictArea && restrictArea.editing)){
     const rect=view.getBoundingClientRect();
     pastePreview.ox = Math.floor((e.clientX - rect.left - offsetX) / scale);
@@ -2110,7 +2214,7 @@ view.addEventListener('pointerdown', e=>{
     commitPaste();
     return;
   }
-  if(tool==='wand'){
+  if(eventTool==='wand'){
     view.style.cursor='crosshair';
     if(e.button===0 && !(restrictArea && restrictArea.editing)){
       if(selection && (e.ctrlKey || e.metaKey)){
@@ -2152,7 +2256,7 @@ view.addEventListener('pointerdown', e=>{
     }
     return;
   }
-  if(tool==='select'){
+  if(eventTool==='select'){
     if(selection && (e.ctrlKey || e.metaKey)){
       // Ctrl+drag moves selected content (Photoshop-like)
       const l = activeLayer();
@@ -2186,10 +2290,13 @@ view.addEventListener('pointerdown', e=>{
     // normal drag makes a new selection
     drawing=true; shapeStart=cell; selection=null; movingSelection=null; movedOpsPending=null; draw(); return;
   }
-  if(tool==='line'||tool==='rect'||tool==='circle'){ drawing=true; shapeStart=cell; shapePreview=[cell]; shapeUseSecondary=(e.button===2 && tool!=='eraser'); draw(); return; }
-  drawing=true; strokeIsRmb=false; strokeOps=[]; strokeSeen=new Set();
-  if(e.shiftKey && lastPaintCell){ paintLineCells(lastPaintCell, cell, tool==='eraser', null); lastPaintCell = {x:cell.x,y:cell.y,size:cell.size}; strokeStartCell = {x:cell.x,y:cell.y,size:cell.size}; }
-  else { paintCell(cell, tool==='eraser', null); lastPaintCell = {x:cell.x,y:cell.y,size:cell.size}; strokeStartCell = {x:cell.x,y:cell.y,size:cell.size}; }
+  if(eventTool==='line'||eventTool==='rect'||eventTool==='circle'){ drawing=true; strokeToolName=eventTool; shapeStart=cell; shapePreview=[cell]; shapeUseSecondary=isSecondaryBtn; draw(); return; }
+  drawing=true; strokeIsRmb=isSecondaryBtn; strokeToolName=eventTool; strokeOps=[]; strokeSeen=new Set();
+  const _erase = (eventTool==='eraser');
+  const _col = (eventTool==='eraser') ? null : (isSecondaryBtn ? secondaryColor : null);
+  strokeEraseOverride=_erase; strokeColorOverride=_col;
+  if(e.shiftKey && lastPaintCell){ paintLineCells(lastPaintCell, cell, _erase, _col); lastPaintCell = {x:cell.x,y:cell.y,size:cell.size}; strokeStartCell = {x:cell.x,y:cell.y,size:cell.size}; }
+  else { paintCell(cell, _erase, _col); lastPaintCell = {x:cell.x,y:cell.y,size:cell.size}; strokeStartCell = {x:cell.x,y:cell.y,size:cell.size}; }
   draw();
 });
 view.addEventListener('pointermove', e=>{
@@ -2300,17 +2407,17 @@ view.addEventListener('pointermove', e=>{
     updateEdgePanFromPointer(e.clientX, e.clientY);
     draw(); return;
   }
-  if(drawing && (tool==='line'||tool==='rect'||tool==='circle') && shapeStart){
-    const b=hoverCell; shapePreview = tool==='line'?lineCells(shapeStart,b,e.shiftKey):tool==='rect'?rectCells(shapeStart,b,e.shiftKey):circleCells(shapeStart,b,e.shiftKey); draw(); return;
+  if(drawing && (strokeToolName==='line'||strokeToolName==='rect'||strokeToolName==='circle') && shapeStart){
+    const b=hoverCell; shapePreview = strokeToolName==='line'?lineCells(shapeStart,b,e.shiftKey):strokeToolName==='rect'?rectCells(shapeStart,b,e.shiftKey):circleCells(shapeStart,b,e.shiftKey); draw(); return;
   }
-  if(drawing && tool==='select' && shapeStart){
+  if(drawing && strokeToolName==='select' && shapeStart && !movingSelection){
     const b=hoverCell; selection={type:'rect', x:Math.min(shapeStart.x,b.x), y:Math.min(shapeStart.y,b.y), w:Math.abs(b.x-shapeStart.x)+shapeStart.size, h:Math.abs(b.y-shapeStart.y)+shapeStart.size};
     updateEdgePanFromPointer(e.clientX, e.clientY);
     draw(); return;
   }
-  if(drawing && strokeIsRmb){
-    const eraseRmb = rmbTool==='eraser';
-    const colRmb = rmbTool==='pen' ? secondaryColor : null;
+  if(drawing && (strokeToolName==='pen' || strokeToolName==='eraser') && !shapeStart && !movingSelection){
+    const eraseRmb = strokeEraseOverride;
+    const colRmb = strokeColorOverride;
     if(e.shiftKey && strokeStartCell){
       const target = constrainPoint(strokeStartCell, hoverCell, 'line', true);
       paintLineCells(strokeStartCell, target, eraseRmb, colRmb);
@@ -2318,17 +2425,6 @@ view.addEventListener('pointermove', e=>{
     } else {
       if(lastPaintCell) paintLineCells(lastPaintCell, hoverCell, eraseRmb, colRmb);
       else paintCell(hoverCell, eraseRmb, colRmb);
-      lastPaintCell = {x:hoverCell.x,y:hoverCell.y,size:hoverCell.size};
-      strokeStartCell = {x:hoverCell.x,y:hoverCell.y,size:hoverCell.size};
-    }
-  } else if(drawing && (tool==='pen'||tool==='eraser')) {
-    if(e.shiftKey && strokeStartCell){
-      const target = constrainPoint(strokeStartCell, hoverCell, 'line', true);
-      paintLineCells(strokeStartCell, target, tool==='eraser', null);
-      lastPaintCell = {x:target.x,y:target.y,size:target.size};
-    } else {
-      if(lastPaintCell) paintLineCells(lastPaintCell, hoverCell, tool==='eraser', null);
-      else paintCell(hoverCell, tool==='eraser', null);
       lastPaintCell = {x:hoverCell.x,y:hoverCell.y,size:hoverCell.size};
       strokeStartCell = {x:hoverCell.x,y:hoverCell.y,size:hoverCell.size};
     }
@@ -2377,7 +2473,7 @@ function stopPointer(e){
     }
     return;
   }
-  if(drawing && (tool==='line'||tool==='rect'||tool==='circle') && shapePreview){ strokeOps=[]; strokeSeen=new Set(); commitShape(shapePreview); pushStrokeUndo(); shapePreview=null; shapeStart=null; shapeUseSecondary=false; }
+  if(drawing && (strokeToolName==='line'||strokeToolName==='rect'||strokeToolName==='circle') && shapePreview){ strokeOps=[]; strokeSeen=new Set(); commitShape(shapePreview); pushStrokeUndo(); shapePreview=null; shapeStart=null; shapeUseSecondary=false; }
   if(drawing && (tool==='pen'||tool==='eraser')){ pushStrokeUndo(); }
   if(drawing && mirrorZoneDrag){
     if(!mirrorZoneDrag.moved){
@@ -2624,18 +2720,29 @@ function updateCanvasCursor(){
   else if(cursorIsCross(cursorStyle)) view.style.cursor = 'crosshair';
   else view.style.cursor = 'none';
 }
-function setTool(t){ tool=t; for(const [k,btn] of Object.entries(toolBtns)) btn.classList.toggle('active', k===t); updateCanvasCursor(); updatePaletteSelection(); }
+function setTool(t){
+  tool=t;
+  toolByMouseButton['0'] = t; // LMB follows primary tool
+  saveToolButtonBinds();
+  for(const [k,btn] of Object.entries(toolBtns)) btn.classList.toggle('active', k===t);
+  refreshToolButtonIndicators();
+  updateCanvasCursor(); updatePaletteSelection();
+}
 Object.entries(toolBtns).forEach(([k,btn])=>{
-  btn.addEventListener('click',()=>setTool(k));
-  btn.addEventListener('contextmenu',(e)=>{
+  btn.addEventListener('pointerdown',(e)=>{
+    if(e.button === 1) return; // middle mouse reserved for hand/pan
     e.preventDefault();
-    if(k==='pen' || k==='eraser'){ rmbTool = k; updateRmbToolUi(); }
+    setToolForButton(e.button, k);
   });
+  btn.addEventListener('click',(e)=>{ e.preventDefault(); }); // selection handled on pointerdown
+  btn.addEventListener('contextmenu',(e)=>{ e.preventDefault(); });
 });
 function updateRmbToolUi(){
-  // subtle indicator: underline RMB tool on pen/eraser buttons
-  if(toolBtns.pen) toolBtns.pen.style.boxShadow = (rmbTool==='pen') ? 'inset 0 -2px 0 #ffb86b' : '';
-  if(toolBtns.eraser) toolBtns.eraser.style.boxShadow = (rmbTool==='eraser') ? 'inset 0 -2px 0 #ffb86b' : '';
+  // legacy compat: keep rmbTool in sync with RMB tool binding
+  const t = toolByMouseButton['2'];
+  if(t==='eraser') rmbTool = 'eraser';
+  else if(t) rmbTool = 'pen'; // non-eraser tools still draw with "pen" pipeline semantics
+  refreshToolButtonIndicators();
 }
 updateRmbToolUi();
 gridToggle.addEventListener('click', ()=>{ showGrid=!showGrid; gridToggle.classList.toggle('active', showGrid); baseDirty=true; draw(true); });
@@ -2746,7 +2853,7 @@ mirrorEraserInput.addEventListener('change', ()=>{ mirrorEraser = mirrorEraserIn
 
 
 colorInput.addEventListener('input', e=>setColor(e.target.value));
-color2Input.addEventListener('input', e=>{ secondaryColor = e.target.value; rmbTool='pen'; updateRmbToolUi(); updateColorDots(); });
+color2Input.addEventListener('input', e=>{ secondaryColor = e.target.value; updateColorDots(); });
 undoBtn.addEventListener('click', undo);
 redoBtn.addEventListener('click', redo);
 
